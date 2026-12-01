@@ -10,8 +10,14 @@ export type Tx = Prisma.TransactionClient;
 export type ServiceContext = { tx?: Tx; now?: () => Date };
 export const nowFor = (context: ServiceContext) => context.now?.() ?? new Date();
 export async function transaction<T>(context: ServiceContext, work: (tx: Tx) => Promise<T>) {
+  const coordinated = async (tx: Tx) => {
+    // Daily reset takes the exclusive form before touching tables. Ordinary transactions
+    // share this lock, so they remain concurrent with each other and finish before reset.
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock_shared(7320301)::text`;
+    return work(tx);
+  };
   try {
-    return await (context.tx ? work(context.tx) : db.$transaction(work));
+    return await (context.tx ? coordinated(context.tx) : db.$transaction(coordinated));
   } catch (error) {
     throw mapDatabaseError(error);
   }

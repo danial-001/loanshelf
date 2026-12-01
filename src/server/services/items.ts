@@ -88,7 +88,9 @@ export function itemServices(context: ServiceContext = {}) {
       assertCan(actor, 'items.manage');
       const data = itemSchema.parse(input);
       return mutation(context, actor, 'items.create', undefined, async (tx) => {
-        const item = await tx.item.create({ data });
+        const item = await tx.item.create({
+          data: { ...data, createdAt: nowFor(context), updatedAt: nowFor(context) },
+        });
         await event(
           tx,
           {
