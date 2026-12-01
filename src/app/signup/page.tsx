@@ -7,13 +7,8 @@ export default function Signup() {
   return (
     <main id="main-content">
       <AuthLayout>
-        <p className="eyebrow">A place on the shelf</p>
-        <h1>
-          Your next idea
-          <br />
-          starts here.
-        </h1>
-        <p className="muted">Create a borrower account for the Media &amp; Imaging Lab.</p>
+        <h1 className="display-l">Create an account</h1>
+        <p className="muted">Borrower accounts can book gear from the Media &amp; Imaging Lab.</p>
         <ActionForm action={signupAction}>
           <Field name="name" label="Your name" required maxLength={100} autoComplete="name" />
           <Field
@@ -33,11 +28,9 @@ export default function Signup() {
             autoComplete="new-password"
             hint="At least 10 characters. Choose a password you don’t use elsewhere."
           />
-          <SubmitButton pendingText="Creating your account…">
-            Create borrower account →
-          </SubmitButton>
+          <SubmitButton pendingText="Creating your account…">Create borrower account</SubmitButton>
         </ActionForm>
-        <p className="auth-switch">
+        <p className="muted">
           Already a member?{' '}
           <Link href="/login" className="text-link">
             Sign in

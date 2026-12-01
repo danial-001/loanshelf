@@ -1,13 +1,16 @@
 import Link from 'next/link';
+
 export default function NotFound() {
   return (
-    <main id="main-content">
+    <main id="main-content" className="wrap" style={{ paddingTop: 48 }}>
       <div className="empty-state">
-        <p className="eyebrow">Nothing at this address</p>
-        <h1 style={{ fontSize: 42, margin: '18px 0' }}>That shelf is empty.</h1>
-        <p>Check the asset tag, or find your way back to the catalogue.</p>
-        <Link href="/" className="text-link">
-          Browse the catalogue →
+        <h1 className="display-l">Nothing here</h1>
+        <p>
+          That item, booking or page doesn’t exist. Check the asset tag or pass code, or go back to
+          browsing.
+        </p>
+        <Link href="/" className="button secondary">
+          Browse gear
         </Link>
       </div>
     </main>

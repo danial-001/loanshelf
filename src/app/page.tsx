@@ -149,6 +149,11 @@ export default async function Browse({
               </span>
             </div>
           </div>
+          {manager && (
+            <Link className="button secondary" href="/desk/items/new">
+              Add a unit
+            </Link>
+          )}
           <p className="muted" style={{ maxWidth: '34ch', textAlign: 'right' }}>
             {cards.length} of {totals.models} models shown, {totals.units} units in the Media &amp;
             Imaging Lab.

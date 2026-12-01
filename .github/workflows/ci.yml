@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  # CI-only, throwaway values. The real ones live in Vercel's encrypted env settings.
+  DATABASE_URL: postgresql://loanshelf:loanshelf_ci@localhost:5432/loanshelf
+  DIRECT_URL: postgresql://loanshelf:loanshelf_ci@localhost:5432/loanshelf
+  TEST_DATABASE_URL: postgresql://loanshelf:loanshelf_ci@localhost:5432/loanshelf_test
+  CRON_SECRET: ci-only-cron-secret-0123456789abcdef
+  DEMO_MODE: 'true'
+  LAB_TIMEZONE: Asia/Karachi
+  APP_URL: http://localhost:3100
+  DEMO_PASSWORD: ci-only-demo-password
+  NODE_OPTIONS: ''
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: loanshelf
+          POSTGRES_PASSWORD: loanshelf_ci
+          POSTGRES_DB: loanshelf
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U loanshelf -d loanshelf"
+          --health-interval 2s --health-timeout 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - name: Integration tests (real Postgres)
+        run: npm run test:int
+      - run: npm run build
+
+  e2e:
+    runs-on: ubuntu-latest
+    needs: check
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: loanshelf
+          POSTGRES_PASSWORD: loanshelf_ci
+          POSTGRES_DB: loanshelf
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U loanshelf -d loanshelf"
+          --health-interval 2s --health-timeout 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx prisma migrate deploy
+      - run: npm run db:seed
+      - run: npx playwright install --with-deps chromium webkit firefox
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-results
+          path: test-results

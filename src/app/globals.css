@@ -57,7 +57,7 @@
   --text: #111318;
   --text-2: #353b45;
   --muted: #5b6370;
-  --faint: #6b7380;
+  --faint: #5a626e;
   --signal: #ffe15a;
   --on-signal: #2a2300;
   --signal-glow: rgba(214, 170, 0, 0.18);
@@ -87,7 +87,7 @@
     --text: #111318;
     --text-2: #353b45;
     --muted: #5b6370;
-    --faint: #6b7380;
+    --faint: #5a626e;
     --signal-glow: rgba(214, 170, 0, 0.18);
     --signal-text: #111318;
     --inverse: #111318;
@@ -1892,4 +1892,55 @@ input[type='file']::file-selector-button {
   padding: 8px 12px;
   margin-right: 10px;
   cursor: pointer;
+}
+.skeleton {
+  background: linear-gradient(90deg, var(--surface), var(--raised), var(--surface));
+  background-size: 200% 100%;
+  border-radius: 12px;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+@keyframes shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+.item-editor {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 32px max(20px, env(safe-area-inset-left)) 60px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.breadcrumbs {
+  display: flex;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.page-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+.editor-section {
+  background: var(--surface);
+  border: 1px solid var(--line-soft);
+  border-radius: 22px;
+  padding: 18px;
+}
+.editor-section h2 {
+  font-size: 19px;
+  font-weight: 700;
+}
+/* Category text: the light tint on dark, the deep chip colour on light (--spot-edge is 1 / 0). */
+.cat-label {
+  font-weight: 600;
+  font-size: 14px;
+  color: color-mix(in srgb, var(--c2) calc(var(--spot-edge) * 100%), var(--chip-bg));
 }

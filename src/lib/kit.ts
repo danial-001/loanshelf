@@ -23,9 +23,10 @@ export function parseTour(value: string | undefined): TourState {
     return { step: 1 };
   }
 }
+/** Same rule as the session cookie: Secure only when the app is served over HTTPS. */
 export const cookieBase = {
   path: '/',
   httpOnly: true,
   sameSite: 'lax' as const,
-  secure: process.env.NODE_ENV === 'production',
+  secure: (process.env.APP_URL ?? '').startsWith('https://'),
 };

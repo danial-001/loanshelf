@@ -1,5 +1,6 @@
 'use client';
 import { useEffect } from 'react';
+
 export default function ErrorPage({
   reset,
 }: {
@@ -7,15 +8,14 @@ export default function ErrorPage({
   reset: () => void;
 }) {
   useEffect(() => {
-    document.title = 'Unable to load · LoanShelf';
+    document.title = 'Something went wrong · LoanShelf';
   }, []);
   return (
-    <main id="main-content">
+    <main id="main-content" className="wrap" style={{ paddingTop: 48 }}>
       <div className="empty-state">
-        <p className="eyebrow">A moment at the desk</p>
-        <h1 style={{ fontSize: 40, margin: '16px 0' }}>We couldn’t load the shelf.</h1>
-        <p>The connection may be taking a moment. Please try again.</p>
-        <button className="button primary" style={{ marginTop: 24 }} onClick={reset}>
+        <h1 className="display-l">That didn’t load</h1>
+        <p>The database may be waking up after a quiet spell. Try again in a few seconds.</p>
+        <button className="button primary" type="button" onClick={reset}>
           Try again
         </button>
       </div>

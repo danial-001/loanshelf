@@ -119,7 +119,7 @@ export default async function ModelPage({
           </div>
           <div className="stack" style={{ ['--gap' as string]: '22px' }}>
             <div className="stack" style={{ ['--gap' as string]: '10px' }}>
-              <span style={{ fontWeight: 600, fontSize: 14, color: 'var(--c2)' }} data-cat={cat}>
+              <span className="cat-label" data-cat={cat}>
                 {model.category.name} · {model.brand}
               </span>
               <h1 className="display-l">{model.name}</h1>

@@ -24,11 +24,19 @@ Response shape (representative fictional item):
 
 ```json
 {
-  "items": [{
-    "assetTag": "LS-0001", "name": "EOS 300D DSLR", "brand": "Canon",
-    "model": "EOS 300D", "photoUrl": "/catalogue/camera.webp", "category": "cameras",
-    "state": "ACTIVE", "status": "Available", "href": "/items/LS-0001"
-  }],
+  "items": [
+    {
+      "assetTag": "LS-0001",
+      "name": "EOS 300D DSLR",
+      "brand": "Canon",
+      "model": "EOS 300D",
+      "photoUrl": "/catalogue/camera.webp",
+      "category": "cameras",
+      "state": "ACTIVE",
+      "status": "Available",
+      "href": "/items/LS-0001"
+    }
+  ],
   "total": 1
 }
 ```

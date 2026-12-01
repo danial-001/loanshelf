@@ -65,17 +65,17 @@ e2e/                       Playwright journeys
 
 ## Components
 
-| Component | Responsibility | Technology |
-|---|---|---|
-| Pages | Catalogue, item, my loans, desk, labels, auth | Next.js App Router, React Server Components, Tailwind, Radix primitives |
-| Server Actions | Validate input (zod), resolve the actor, call one service, map errors to form state, revalidate paths | Next.js Server Actions |
-| Route Handlers | `GET /api/health` (DB ping), `GET /api/v1/items`, `GET /api/v1/items/{tag}` (public read API with documented JSON), `POST /api/cron/reset-demo` (bearer `CRON_SECRET`) | Next.js Route Handlers |
-| Services | Business rules, authorization checks, transactions, custody events | TypeScript + Prisma |
-| Domain | Interval maths, status derivation, policy limits | Pure TypeScript |
-| Auth | Passwords, DB-backed sessions, role policies | `@node-rs/argon2`, Web Crypto |
-| QR | Generate label SVGs; scan in browser | `qrcode`; `BarcodeDetector` with lazy-loaded `@zxing/browser` fallback |
-| Storage | Upload and serve item and condition photos | Vercel Blob (prod), local disk (dev/test) behind one interface |
-| Database | Data, constraints, triggers | Postgres 16+ (Neon in prod, Docker locally) |
+| Component      | Responsibility                                                                                                                                                         | Technology                                                              |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Pages          | Catalogue, item, my loans, desk, labels, auth                                                                                                                          | Next.js App Router, React Server Components, Tailwind, Radix primitives |
+| Server Actions | Validate input (zod), resolve the actor, call one service, map errors to form state, revalidate paths                                                                  | Next.js Server Actions                                                  |
+| Route Handlers | `GET /api/health` (DB ping), `GET /api/v1/items`, `GET /api/v1/items/{tag}` (public read API with documented JSON), `POST /api/cron/reset-demo` (bearer `CRON_SECRET`) | Next.js Route Handlers                                                  |
+| Services       | Business rules, authorization checks, transactions, custody events                                                                                                     | TypeScript + Prisma                                                     |
+| Domain         | Interval maths, status derivation, policy limits                                                                                                                       | Pure TypeScript                                                         |
+| Auth           | Passwords, DB-backed sessions, role policies                                                                                                                           | `@node-rs/argon2`, Web Crypto                                           |
+| QR             | Generate label SVGs; scan in browser                                                                                                                                   | `qrcode`; `BarcodeDetector` with lazy-loaded `@zxing/browser` fallback  |
+| Storage        | Upload and serve item and condition photos                                                                                                                             | Vercel Blob (prod), local disk (dev/test) behind one interface          |
+| Database       | Data, constraints, triggers                                                                                                                                            | Postgres 16+ (Neon in prod, Docker locally)                             |
 
 ## Data model
 
@@ -84,7 +84,10 @@ erDiagram
   User ||--o{ Session : has
   User ||--o{ Reservation : books
   User ||--o{ Loan : borrows
-  Category ||--o{ Item : groups
+  Category ||--o{ Model : groups
+  Model ||--o{ Item : "has units"
+  Booking ||--o{ Reservation : "is a kit of"
+  User ||--o{ Booking : makes
   Location ||--o{ Item : stores
   Item ||--o{ Reservation : "is booked by"
   Item ||--o{ Loan : "is lent as"
@@ -94,32 +97,34 @@ erDiagram
   Item ||--o{ CustodyEvent : "history of"
 ```
 
-| Entity | Key fields | Notes |
-|---|---|---|
-| `User` | `id`, `email` (unique, lower-cased), `name`, `passwordHash`, `role` (BORROWER, MANAGER), `isDemo` | |
-| `Session` | `id`, `tokenHash` (unique), `userId`, `expiresAt`, `lastSeenAt` | Only the SHA-256 of the cookie token is stored |
-| `Category` | `id`, `name`, `slug` (unique) | |
-| `Location` | `id`, `name` (e.g. "Cage A, shelf 2") | |
-| `Item` | `id`, `assetTag` (unique, `LS-0001`), `name`, `brand`, `model`, `serialNumber?`, `description`, `categoryId`, `locationId`, `photoUrl`, `photoCredit?`, `state` (ACTIVE, MAINTENANCE, RETIRED), `currentCondition`, `createdAt`, `updatedAt` | "Checked out" and "Reserved" are **derived** from loans and reservations, never stored on the item |
-| `Reservation` | `id`, `itemId`, `userId`, `startsAt`, `endsAt`, `status` (BOOKED, CHECKED_OUT, COMPLETED, CANCELLED), `period` (generated `tstzrange(startsAt, endsAt, '[)')`) | `CHECK (endsAt > startsAt)` |
-| `Loan` | `id`, `itemId`, `reservationId` (unique), `borrowerId`, `checkedOutById`, `checkedOutAt`, `dueAt`, `returnedAt?`, `returnedById?` | |
-| `ConditionReport` | `id`, `itemId`, `loanId?`, `kind` (CHECKOUT, RETURN, INSPECTION), `grade` (EXCELLENT, GOOD, FAIR, DAMAGED), `notes`, `photoUrl?`, `reportedById`, `createdAt` | |
-| `CustodyEvent` | `id`, `itemId`, `type`, `actorId`, `subjectUserId?`, `reservationId?`, `loanId?`, `data` (JSON), `occurredAt` | Append-only. Types: ITEM_CREATED, RESERVED, RESERVATION_CANCELLED, CHECKED_OUT, RETURNED, CONDITION_RECORDED, MAINTENANCE_STARTED, MAINTENANCE_ENDED, ITEM_UPDATED |
+| Entity            | Key fields                                                                                                                                                                  | Notes                                                                                                                                                              |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `User`            | `id`, `email` (unique, lower-cased), `name`, `passwordHash`, `role` (BORROWER, MANAGER), `isDemo`                                                                           |                                                                                                                                                                    |
+| `Session`         | `id`, `tokenHash` (unique), `userId`, `expiresAt`, `lastSeenAt`                                                                                                             | Only the SHA-256 of the cookie token is stored                                                                                                                     |
+| `Category`        | `id`, `name`, `slug` (unique)                                                                                                                                               |                                                                                                                                                                    |
+| `Location`        | `id`, `name` (e.g. "Cage A, shelf 2")                                                                                                                                       |                                                                                                                                                                    |
+| `Model`           | `id`, `slug`, `name`, `brand`, `modelName`, `categoryId`, `description`, `specs` (JSON), `inTheBag`, `photoUrl`, `photoCredit`                                              | The catalogue entry people browse and book (ADR 008)                                                                                                               |
+| `Item` (unit)     | `id`, `assetTag` (unique, `LS-0001`), `modelId`, `serialNumber?`, `locationId`, `state` (ACTIVE, MAINTENANCE, RETIRED), `currentCondition`                                  | One physical unit with its own QR label and history. "Checked out" and "Reserved" are **derived** from loans and reservations, never stored                        |
+| `Booking` (kit)   | `id`, `code` (unique, `BK-7Q4MX`), `userId`, `startsAt`, `endsAt`, `status` (ACTIVE, CANCELLED, COMPLETED)                                                                  | Groups the reservations booked together; the pickup pass. `CHECK (endsAt > startsAt)`                                                                              |
+| `Reservation`     | `id`, `itemId`, `userId`, `startsAt`, `endsAt`, `bookingId`, `status` (BOOKED, CHECKED_OUT, COMPLETED, CANCELLED), `period` (generated `tstzrange(startsAt, endsAt, '[)')`) | `CHECK (endsAt > startsAt)`                                                                                                                                        |
+| `Loan`            | `id`, `itemId`, `reservationId` (unique), `borrowerId`, `checkedOutById`, `checkedOutAt`, `dueAt`, `returnedAt?`, `returnedById?`                                           |                                                                                                                                                                    |
+| `ConditionReport` | `id`, `itemId`, `loanId?`, `kind` (CHECKOUT, RETURN, INSPECTION), `grade` (EXCELLENT, GOOD, FAIR, DAMAGED), `notes`, `photoUrl?`, `reportedById`, `createdAt`               |                                                                                                                                                                    |
+| `CustodyEvent`    | `id`, `itemId`, `type`, `actorId`, `subjectUserId?`, `reservationId?`, `loanId?`, `data` (JSON), `occurredAt`                                                               | Append-only. Types: ITEM_CREATED, RESERVED, RESERVATION_CANCELLED, CHECKED_OUT, RETURNED, CONDITION_RECORDED, MAINTENANCE_STARTED, MAINTENANCE_ENDED, ITEM_UPDATED |
 
 Indexes: `Reservation(itemId, startsAt)`, `Reservation(userId, status)`, `Loan(borrowerId)`, `Loan(dueAt) WHERE returnedAt IS NULL`, `CustodyEvent(itemId, occurredAt DESC)`, plus a trigram or `ILIKE`-friendly index for catalogue search if it measurably helps (keep it simple first).
 
 ## Invariants and where each is enforced
 
-| # | Invariant | Enforced by | Proven by |
-|---|---|---|---|
-| I1 | No two active reservations on one item overlap | Postgres `EXCLUDE USING gist (itemId WITH =, period WITH &&) WHERE (status IN ('BOOKED','CHECKED_OUT'))` (needs `btree_gist`) | Integration test: 10 concurrent overlapping requests → exactly 1 succeeds, 9 get `RESERVATION_CONFLICT` |
-| I2 | At most one open loan per item | Partial unique index `Loan(itemId) WHERE returnedAt IS NULL` | Integration test: two concurrent checkouts → one succeeds |
-| I3 | Every loan has exactly one reservation | `Loan.reservationId` NOT NULL UNIQUE + FK | Schema + test of walk-up checkout |
-| I4 | Custody events are immutable | Trigger raising an exception on UPDATE or DELETE of `CustodyEvent` | Integration test |
-| I5 | Every state change writes its custody event atomically | Services write the change and the event in one `$transaction` | Integration tests check the event exists after each operation, and nothing exists after a forced failure |
-| I6 | Items in maintenance or retired cannot be reserved or checked out | Service check inside the transaction (row locked with `SELECT … FOR UPDATE` on the item) | Integration test |
-| I7 | Borrowers cannot perform manager actions | Policy check in every service function (`assertCan(actor, action)`), not just hidden buttons | Integration tests per action; e2e direct-URL check |
-| I8 | `endsAt > startsAt` | `CHECK` constraint + zod | Unit + integration |
+| #   | Invariant                                                         | Enforced by                                                                                                                   | Proven by                                                                                                |
+| --- | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| I1  | No two active reservations on one item overlap                    | Postgres `EXCLUDE USING gist (itemId WITH =, period WITH &&) WHERE (status IN ('BOOKED','CHECKED_OUT'))` (needs `btree_gist`) | Integration test: 10 concurrent overlapping requests → exactly 1 succeeds, 9 get `RESERVATION_CONFLICT`  |
+| I2  | At most one open loan per item                                    | Partial unique index `Loan(itemId) WHERE returnedAt IS NULL`                                                                  | Integration test: two concurrent checkouts → one succeeds                                                |
+| I3  | Every loan has exactly one reservation                            | `Loan.reservationId` NOT NULL UNIQUE + FK                                                                                     | Schema + test of walk-up checkout                                                                        |
+| I4  | Custody events are immutable                                      | Trigger raising an exception on UPDATE or DELETE of `CustodyEvent`                                                            | Integration test                                                                                         |
+| I5  | Every state change writes its custody event atomically            | Services write the change and the event in one `$transaction`                                                                 | Integration tests check the event exists after each operation, and nothing exists after a forced failure |
+| I6  | Items in maintenance or retired cannot be reserved or checked out | Service check inside the transaction (row locked with `SELECT … FOR UPDATE` on the item)                                      | Integration test                                                                                         |
+| I7  | Borrowers cannot perform manager actions                          | Policy check in every service function (`assertCan(actor, action)`), not just hidden buttons                                  | Integration tests per action; e2e direct-URL check                                                       |
+| I8  | `endsAt > startsAt`                                               | `CHECK` constraint + zod                                                                                                      | Unit + integration                                                                                       |
 
 Prisma cannot express I1, I2 (partial), I4 or the generated `period` column in `schema.prisma`; they live in a hand-written migration (`prisma migrate dev --create-only`, then edit the SQL). The schema file carries a comment pointing to that migration.
 
@@ -163,15 +168,15 @@ Vercel Cron calls `POST /api/cron/reset-demo` once a day with `Authorization: Be
 
 ## Failure handling
 
-| Situation | Behaviour |
-|---|---|
-| Overlapping reservation (race or stale page) | 409-style `RESERVATION_CONFLICT`. The form keeps its values and suggests the next free window |
-| Database unavailable | The page shows a friendly error boundary, `/api/health` returns 503, and the log carries the request id |
-| Camera denied or unsupported | The scanner explains why and focuses the manual tag field |
-| Unknown QR or asset tag | "No item with tag LS-9999" with the search field kept |
-| Photo upload fails | The form shows the error and nothing is written |
-| Overdue loan blocks the next pickup | The desk shows both loans and offers "contact borrower" text (no messaging in v1) |
-| Session expired mid-form | The app redirects to login with `?next=` and the form must be submitted again |
+| Situation                                    | Behaviour                                                                                               |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Overlapping reservation (race or stale page) | 409-style `RESERVATION_CONFLICT`. The form keeps its values and suggests the next free window           |
+| Database unavailable                         | The page shows a friendly error boundary, `/api/health` returns 503, and the log carries the request id |
+| Camera denied or unsupported                 | The scanner explains why and focuses the manual tag field                                               |
+| Unknown QR or asset tag                      | "No item with tag LS-9999" with the search field kept                                                   |
+| Photo upload fails                           | The form shows the error and nothing is written                                                         |
+| Overdue loan blocks the next pickup          | The desk shows both loans and offers "contact borrower" text (no messaging in v1)                       |
+| Session expired mid-form                     | The app redirects to login with `?next=` and the form must be submitted again                           |
 
 ## Observability
 
@@ -181,12 +186,12 @@ Vercel Cron calls `POST /api/cron/reset-demo` once a day with `Authorization: Be
 
 ## Deployment
 
-| Piece | Host | Notes |
-|---|---|---|
-| App, Server Actions, Route Handlers, Cron | Vercel (Hobby) | One daily cron is within the Hobby limits |
-| Postgres | Neon (free tier) | Pooled URL at runtime, direct URL for migrations. The database can sleep when idle, so the first request after a pause is slower (documented) |
-| Photos | Vercel Blob (free tier) | Seed photos ship in `public/catalogue/` and uploads go to Blob |
-| Local | Docker Compose (`postgres:17`) | `npm run db:up`, then `db:migrate`, then `db:seed` |
+| Piece                                     | Host                           | Notes                                                                                                                                         |
+| ----------------------------------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| App, Server Actions, Route Handlers, Cron | Vercel (Hobby)                 | One daily cron is within the Hobby limits                                                                                                     |
+| Postgres                                  | Neon (free tier)               | Pooled URL at runtime, direct URL for migrations. The database can sleep when idle, so the first request after a pause is slower (documented) |
+| Photos                                    | Vercel Blob (free tier)        | Seed photos ship in `public/catalogue/` and uploads go to Blob                                                                                |
+| Local                                     | Docker Compose (`postgres:17`) | `npm run db:up`, then `db:migrate`, then `db:seed`                                                                                            |
 
 Environment variables: `DATABASE_URL`, `DIRECT_URL`, `SESSION_SECRET` (only if signing is used), `BLOB_READ_WRITE_TOKEN`, `CRON_SECRET`, `DEMO_MODE`, `LAB_TIMEZONE`, `APP_URL`. Details are in the README.
 
@@ -199,3 +204,5 @@ See `docs/adr/`:
 - [003](adr/003-database-sessions.md) Own database-backed sessions instead of JWTs or a hosted auth provider.
 - [004](adr/004-service-layer-with-server-actions.md) A service layer shared by Server Actions and Route Handlers.
 - [005](adr/005-qr-links-and-in-app-scanner.md) QR codes encode plain HTTPS links, and the in-app scanner is a progressive enhancement.
+- [006](adr/006-atomic-demo-reset.md) Atomic demo reset. [007](adr/007-photo-normalization-and-payload-budget.md) Photo normalisation and upload budget.
+- [008](adr/008-models-units-and-kit-bookings.md) Models, units and all-or-nothing kit bookings with unit auto-assignment and retry.

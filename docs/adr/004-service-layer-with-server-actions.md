@@ -1,6 +1,6 @@
 # ADR 004: A service layer shared by Server Actions and Route Handlers
 
-Date: 2026-12-01 · Status: Proposed
+Date: 2026-12-01 · Status: Accepted
 
 ## Context
 

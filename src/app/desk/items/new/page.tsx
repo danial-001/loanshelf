@@ -9,14 +9,13 @@ export default async function NewItem() {
     <main id="main-content">
       <div className="item-editor">
         <nav className="breadcrumbs" aria-label="Breadcrumb">
-          <Link href="/desk">Desk</Link>
+          <Link href="/desk">Today</Link>
           <span>/</span>
           <span>Add an item</span>
         </nav>
         <div className="page-heading">
           <div>
-            <p className="eyebrow">Make room for something useful</p>
-            <h1>Add to the shelf.</h1>
+            <h1 className="display-l">Add a unit</h1>
             <p className="muted">One record for one physical piece of equipment.</p>
           </div>
         </div>

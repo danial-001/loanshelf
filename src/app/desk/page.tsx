@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { requireManager } from '@/server/auth/current-user';
 import { desk } from '@/server/services/desk';
@@ -96,6 +95,7 @@ function BookingPanel({ booking, tz, now }: { booking: BookingDetail; tz: string
             </p>
             <ActionForm action={handoverAction}>
               <input type="hidden" name="reservationId" value={r.id} />
+              <input type="hidden" name="code" value={booking.code} />
               <input type="hidden" name="dueAt" value={r.endsAt.toISOString()} />
               <input type="hidden" name="tag" value={r.item.assetTag} />
               <ConditionFields legend="Condition going out" />
@@ -125,6 +125,7 @@ function BookingPanel({ booking, tz, now }: { booking: BookingDetail; tz: string
             </div>
             <ActionForm action={checkInAction}>
               <input type="hidden" name="loanId" value={r.loan!.id} />
+              <input type="hidden" name="code" value={booking.code} />
               <input type="hidden" name="tag" value={r.item.assetTag} />
               <ConditionFields legend="Condition coming back" />
               <PhotoField label="Photo of any damage (optional)" />
@@ -155,23 +156,22 @@ export default async function Desk({
     .parse(await searchParams);
   const tz = env.LAB_TIMEZONE;
   // The header field and the scanner accept tags, pass codes and label/pass URLs.
-  if (q.tag) {
-    const target = scannedTarget(q.tag, env.APP_URL);
-    if (target?.code) redirect(`/desk?code=${target.code}`);
-    if (target?.tag && target.tag !== q.tag) redirect(`/desk?tag=${target.tag}`);
-  }
+  // (No redirects here: once the page streams, a redirect becomes a meta refresh.)
+  const target = q.tag ? scannedTarget(q.tag, env.APP_URL) : null;
   const today = await desk.today(actor);
+  // With nothing selected, show the next pickup. The handover forms carry its code and return
+  // to /desk?code=…, so the selection stays put while the manager works through it.
   const code =
     q.code ??
-    (q.tag
-      ? undefined
-      : (today.agenda.find((r) => r.kind === 'Pickup' && r.code)?.code ?? undefined));
+    target?.code ??
+    (q.tag ? undefined : today.agenda.find((r) => r.kind === 'Pickup' && r.code)?.code);
+  const tag = target?.tag ?? q.tag?.trim().toUpperCase();
   let booking: BookingDetail | null = null,
     unit: Awaited<ReturnType<typeof desk.detail>> | null = null,
     problem = '';
   try {
     if (code) booking = await bookings.getByCode(actor, code);
-    else if (q.tag) unit = await desk.detail(actor, q.tag.trim().toUpperCase());
+    else if (tag) unit = await desk.detail(actor, tag);
   } catch (error) {
     if (!(error instanceof DomainError)) throw error;
     problem = q.tag

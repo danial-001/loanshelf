@@ -1,6 +1,6 @@
 # ADR 001: Booking invariants are enforced by Postgres, not by application checks
 
-Date: 2026-12-01 · Status: Proposed
+Date: 2026-12-01 · Status: Accepted
 
 ## Context
 

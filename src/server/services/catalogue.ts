@@ -2,7 +2,13 @@ import { z } from 'zod';
 import { db } from '@/server/db/client';
 import type { Prisma } from '@/generated/prisma/client';
 import { assertCan, type Actor } from '@/server/auth/policy';
-import { dayAvailability, unitFree, type DayAvailability, type Interval } from '@/domain/booking';
+import {
+  conditionRank,
+  dayAvailability,
+  unitFree,
+  type DayAvailability,
+  type Interval,
+} from '@/domain/booking';
 import { DomainError } from '@/domain/errors';
 import { env } from '@/lib/env';
 import { defaultWeekend, labDays } from '@/lib/time';
@@ -197,7 +203,12 @@ export function catalogueServices(context: ServiceContext = {}) {
       const units = (await loadUnits(reader, { modelId: model.id }, from, now)).map((u) => u.unit);
       const assigned = units
         .filter((u) => unitIsFree(u, window))
-        .sort((a, b) => a.assetTag.localeCompare(b.assetTag))[0];
+        // Same order as bookings.createKit: best condition first, then asset tag.
+        .sort(
+          (a, b) =>
+            conditionRank[a.currentCondition] - conditionRank[b.currentCondition] ||
+            a.assetTag.localeCompare(b.assetTag),
+        )[0];
       return {
         ...model,
         specs: Array.isArray(model.specs)

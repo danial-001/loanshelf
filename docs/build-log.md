@@ -1,6 +1,7 @@
 # LoanShelf build log
 
 ## Phase 1 — Scaffold and tooling — 2026-12-01
+
 - Done: Read all approved specifications and ADRs; reviewed CoverLab hygiene, QA matrix, CI and Playwright configuration. Initialized main; scaffolded Next App Router, strict TypeScript, Tailwind, ESLint, Prettier, validated environment, JSON mutation logger and folder skeleton. Postgres 17.11 is healthy on 5433. Placeholder serves HTTP 200 with the demo notice.
 - Commits: 4951c2d docs: preserve approved LoanShelf specifications; scaffold commit recorded below.
 - Tests: ESLint zero warnings/errors; typecheck pass; Vitest 1 file / 6 tests pass; production build pass; HTTP placeholder smoke pass; npm run db:up pass. Integration/e2e suites do not exist yet.
@@ -13,6 +14,7 @@
 - Scaffold commit: 126b52a feat: scaffold Next app and local Postgres tooling.
 
 ## Phase 2 — Data model and invariants — 2026-12-01
+
 - Done: All ten specified entities, enums, relations, UTC timestamptz fields and indexes. Handwritten initial migration owns the generated range, positive-duration CHECK, GiST exclusion, partial open-loan/due indexes and immutable-custody trigger. Added pure interval, booking policy, catalogue status, grade and tag rules. Real-Postgres integration setup recreates only an explicitly test-named dedicated database and applies committed migrations.
 - Commits: 39f9376 feat: enforce booking invariants in Postgres; a80013c documentation checkpoint.
 - Tests: Lint/typecheck pass; 30 unit tests in 2 files pass; 8 real-Postgres integration tests pass. Ten parallel raw overlapping inserts give exactly 1 success and 9 SQLSTATE 23P01 errors. Adjacent bookings, inactive history, open-loan uniqueness, immutable events, generated-column assignment and invalid durations tested. Production build pass.
@@ -23,6 +25,7 @@
 - Checkpoint commit: 39f9376 feat: enforce booking invariants in Postgres.
 
 ## Phase 3 — Auth and services — 2026-12-01
+
 - Done: Central action policy table; argon2id passwords; hashed, revocable DB sessions; request-cached identity/guards; daily sliding-session refresh result for cookie adapters; demo guard; serialized login throttling. Services for item lifecycle, reserve/cancel/privacy/next gap, reserved and walk-up checkout, return/condition/maintenance, private timelines, and lab-local desk views. Every item mutation runs a transaction and writes matching events. Reads return explicit private views rather than raw user records.
 - Commits: 0bb0dee feat: add authorized transactional lending services; 1f08d2e documentation checkpoint.
 - Tests: 35 unit tests in 3 files; 29 real-Postgres integration tests in 3 files. Final lint/typecheck and both test suites pass; production build also passed.
@@ -33,6 +36,7 @@
 - Checkpoint commit: 0bb0dee feat: add authorized transactional lending services.
 
 ## Phase 4 — Seed data and photographs — 2026-12-01
+
 - Done: Idempotent service-based seed: single configured Media & Imaging Lab, 6 categories, 3 locations, 24 physical demo units, 2 managers, 6 borrowers, 4 weeks of completed history, 3 open loans (1 overdue), a damaged maintenance item and 5 upcoming/current-day bookings. All inventory/history writes use the lending services in one outer transaction. Added guarded local reset and ADR 006 for atomic reset coordination. Downloaded six verified Commons photographs, resized to 1200px maximum and stored as WebP; source manifest, author/licence/change credits and Item.photoCredit supplied. All six images visually inspected.
 - Commits: 4a88587 feat: seed fictional lending history and licensed catalogue photos; ebbc5fd documentation checkpoint.
 - Tests: db:reset succeeds; immediately running db:seed returns seeded:false. Lint/typecheck, 35 unit tests, 32 integration tests and production build pass, including all photo files and forced reset rollback.
@@ -42,6 +46,7 @@
 - Checkpoint commit: 4a88587 feat: seed fictional lending history and licensed catalogue photos.
 
 ## Phase 5 — UI and HTTP adapters — 2026-12-01 — browser checkpoint blocked
+
 - Done: Implemented catalogue/search/category/date URL filters, item details/14-day availability/reservation conflict suggestions/timeline, My loans, login/signup/demo sessions, manager desk/scanner/manual tag lookup/side sheet, checkout/return/condition radios/photo, maintenance, item editor, labels/A4 stylesheet and role-aware scan links. Shared light/dark tokens, next/font Bricolage Grotesque/Geist/Geist Mono, reduced-motion rules, focus/skip link, Radix menus/dialog/popover/radios/toasts and live announcements. Thin Server Actions call authorized services. Added nonce CSP, request IDs, other security headers, desk-only camera permission, browser-cookie sliding refresh, health/items JSON endpoints, secured GET/POST cron and daily vercel.json schedule. Implemented LocalDisk/Blob PhotoStorage and normalization; ADR 007 records upload budgeting. Added interim README and API documentation. This phase is NOT marked complete.
 - Commits: 3a02787 feat: implement catalogue desk workflows and HTTP adapters; f0b6e88 test: cover upload API and session security boundaries. This is a blocked working checkpoint, not permission to start Phase 6.
 - Tests: Lint and typecheck pass; 47 unit tests in 5 files and 42 real-Postgres integration tests in 6 files pass. Production build passes with every specified route and Proxy. Token-pair contrast script passes all 24 checks (body text pairs >=4.5; control/status icon pairs >=3); this does not establish rendered-screen AA. HTTP smoke: catalogue/health/items/item JSON return 200; unknown API query returns 400. Unauthenticated desk response contains Next's streaming login redirect and no desk dashboard data; scan link contains the item redirect. Browser execution of these redirects has not been verified. Database-to-schema Prisma diff remains empty; git diff --check passes.
@@ -51,14 +56,27 @@
 - Runtime dependency reasons: Radix supplies the fixed accessible primitives; qrcode generates safe label SVGs; ZXing is lazily loaded only when native QR detection is unavailable; Vercel Blob implements the fixed hosted storage adapter; sharp validates/normalizes uploads. Playwright/axe are planned Phase 6 tooling only. No unrelated UI framework or icon package added.
 
 ### Resume attempt — 2026-12-01
+
 - Retried browser discovery after the user's instruction to continue. Initial service_info requests timed out; resetting the CUA JavaScript session restored desktop inventory, but browser inventory stayed empty and reported 'The browser access host is unavailable'. A direct in-app browser creation attempt returned the same error. No application UI interaction or manual QA was performed.
 - Checked the official browser setup/troubleshooting guide: https://learn.chatgpt.com/docs/chrome-extension. Recovery requires the user to check browser setup under Settings > Computer Use (browser shows Manage), use the profile with the extension installed, and restart the browser/desktop app or use a new chat if necessary. The exact host error is not documented there, so its underlying cause is unconfirmed.
 - Phase 5 remains blocked; phases 6–8 remain unopened. No code changed and test suites were not rerun for this documentation-only update.
 
 ## Handover
+
 - Repo: local Git repository on main at D:\LinkedIn Projects\03-loanshelf. No GitHub repository created or pushed because Phase 8 has not been reached. CI: not configured/run; no run URL.
 - How to run locally: Docker Desktop must be running. In PowerShell, set `$env:NODE_OPTIONS='--use-system-ca'`; configure `.env` from `.env.example` on a fresh checkout; run `npm install`, `npm run db:up`, `npm run db:migrate`, `npm run db:seed`, `npm run dev`. The configured local database and fictional seed already exist on this PC, and the dev server is running at http://localhost:3000. Use `npm run db:reset` to restore fresh dated demo data locally; it retains schema/constraints and guards the local database target. Run `npm run lint`, `npm run typecheck`, `npm test`, `npm run test:int`, `npm run build`; `node scripts/check-contrast.mjs` checks declared token pairs.
 - Known limitations and unfinished items: Phase 5 manual browser loop/screenshots is blocked on browser access. Phases 6–8 are not started: Playwright suite/configuration, CI, final QA matrix/self-review/README completion, accepting/updating the original ADRs, private GitHub creation/push and green CI remain outstanding. test:e2e/test:all are placeholders until Phase 6 and must not be reported as passing. UI behavior, calendar/date popover, radio/keyboard/focus interactions, mobile overflow, upload preparation and print pagination need browser verification before continuing. Uploads may be orphaned after a failed transaction and are not garbage-collected by demo reset. Authentication excludes SSO/2FA/email verification/email reset by scope.
 - Not tested: Full browser lending journey; widths 360–1440; both rendered themes; keyboard-only journey and screen reader spot-check; native scanner or ZXing camera on a physical phone; browser QR-image decoding; real Vercel/Neon/Blob/cron; deployed BASE_URL; Firefox/CI. No screenshots or deployment claims are supplied.
 - Resume: Restore permitted browser access, then finish Phase 5 manual checks and save docs/qa/screens/ evidence. Keep the phase gate closed until that passes. Continue Phase 6 (two workers, Chromium/WebKit locally, Firefox in CI), Phase 7 and Phase 8 in the original order. Only Phase 8 authorizes creating/pushing danial-001/loanshelf privately; never deploy or make it public in this task.
 - Suggestions for v1.1: Upload garbage collection and a separately scoped inspection/repair condition workflow; do not implement either during this fixed v1 build.
+
+## v2 — Claude takes over the build — 2026-12-02
+
+- Context: Danial rejected the phase-5 UI (generic AI-SaaS look, 6 photos repeated across 24 items, no clear way in). A redesign was researched, designed on the Claude Design canvas (https://claude.ai/artifact/UoLjL5DSYjwcSLqeLiZYfY) and approved, and Claude implemented it instead of Codex.
+- Backend (e366e80): migration `202612020001_models_kits` adds Model (catalogue) above Item (unit) and Booking (kit + pass code); `bookings.createKit` books 1–5 models all-or-nothing with unit auto-assignment and retry on 23P01, and explains conflicts (model taken, alternatives, next window for the whole kit); catalogue and desk services; early pickup guarded by the exclusion constraint. `prisma migrate diff` is empty after the migration.
+- Photos: 13 real models from Wikimedia Commons (public domain, CC BY, CC BY-SA), licences read via the Commons API, trimmed and squared by committed scripts in `scripts/photos/`. Commons access needed a custom DNS resolver (8.8.8.8) because the PC's resolver failed intermittently.
+- Seed: 13 models, 35 units, 9 fictional people, 21 bookings created through the services (late return, two damaged Speedlites, today's pickups, Ayesha's pickup tomorrow).
+- UI (64b765c): design system v2 (dark camera-store look, category spotlights, yellow signal, Red Hat fonts), browse with kit tray, item page with per-unit ribbon, conflict dialog, booking page with QR pass and .ics, desk with stats, agenda and handover/check-in, demo tour with role switch.
+- Dev fix: the cached Prisma client survived `prisma generate` in a running dev server and kept the old schema; the cache is now keyed on the generated client class.
+- Tests: 52 unit (Vitest), 53 integration on real Postgres (10 new for kits), Playwright e2e added (journeys, two-browser race, desk, access, keyboard-only, axe, API).
+- Manual check in the browser pane: the full tour (book 2 items as Ayesha → switch to Omar → hand over both early → check LS-0002 in as Damaged → history shows every step) at 1440 px dark, desk in light, desk at 390 px (no horizontal overflow).

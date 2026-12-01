@@ -1,17 +1,23 @@
 export default function Loading() {
   return (
-    <main id="main-content" aria-busy="true" aria-label="Loading equipment">
-      <p className="eyebrow">Getting the shelf ready</p>
-      <div className="skeleton skeleton-line" style={{ height: 44, marginBottom: 40 }} />
-      <div className="catalogue-grid">
+    <main
+      id="main-content"
+      className="wrap stack"
+      aria-busy="true"
+      aria-label="Loading"
+      style={{ ['--gap' as string]: '22px', paddingTop: 36 }}
+    >
+      <div className="skeleton" style={{ height: 112, width: 'min(520px, 80%)' }} />
+      <div className="skeleton" style={{ height: 48, width: 'min(420px, 70%)' }} />
+      <ul className="model-grid" aria-hidden="true">
         {Array.from({ length: 8 }, (_, i) => (
-          <div key={i}>
-            <div className="skeleton skeleton-photo" />
-            <div className="skeleton skeleton-line" />
-            <div className="skeleton skeleton-line skeleton-short" />
-          </div>
+          <li key={i} className="model-card">
+            <div className="skeleton" style={{ aspectRatio: '1', borderRadius: 24 }} />
+            <div className="skeleton" style={{ height: 18, width: '70%' }} />
+            <div className="skeleton" style={{ height: 14, width: '45%' }} />
+          </li>
         ))}
-      </div>
+      </ul>
     </main>
   );
 }

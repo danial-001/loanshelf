@@ -1,6 +1,6 @@
 # ADR 002: Custody history is an append-only event table
 
-Date: 2026-12-01 · Status: Proposed
+Date: 2026-12-01 · Status: Accepted
 
 ## Context
 

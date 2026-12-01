@@ -1,6 +1,6 @@
 # ADR 003: Own database-backed sessions
 
-Date: 2026-12-01 · Status: Proposed
+Date: 2026-12-01 · Status: Accepted
 
 ## Context
 

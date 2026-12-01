@@ -20,7 +20,7 @@ export default async function EditItem({ params }: { params: Promise<{ tag: stri
     <main id="main-content">
       <div className="item-editor">
         <nav className="breadcrumbs" aria-label="Breadcrumb">
-          <Link href="/desk">Desk</Link>
+          <Link href="/desk">Today</Link>
           <span>/</span>
           <Link href={`/items/${item.assetTag}`}>{item.assetTag}</Link>
           <span>/</span>
@@ -28,8 +28,7 @@ export default async function EditItem({ params }: { params: Promise<{ tag: stri
         </nav>
         <div className="page-heading">
           <div>
-            <p className="eyebrow">Keep the details in good order</p>
-            <h1>Edit this item.</h1>
+            <h1 className="display-l">Edit this item</h1>
             <p className="muted">Changes are recorded in the custody history.</p>
           </div>
         </div>

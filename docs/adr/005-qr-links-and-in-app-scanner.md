@@ -1,6 +1,6 @@
 # ADR 005: QR codes encode plain links, and the in-app scanner is an enhancement
 
-Date: 2026-12-01 · Status: Proposed
+Date: 2026-12-01 · Status: Accepted
 
 ## Context
 

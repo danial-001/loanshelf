@@ -387,10 +387,20 @@ export async function handoverAction(_previous: FormState, form: FormData): Prom
     });
     await advanceTour(3, { tag: text(form, 'tag') || undefined });
     refresh(text(form, 'tag'));
-    return { ok: true, message: `${text(form, 'tag')} handed over.`, revision: Date.now() };
+    return {
+      ok: true,
+      message: `${text(form, 'tag')} handed over.`,
+      revision: Date.now(),
+      redirectTo: deskBack(form),
+    };
   } catch (error) {
     return failed(error, form);
   }
+}
+/** Keep the desk on the booking being worked on (its code travels in the form). */
+function deskBack(form: FormData) {
+  const code = text(form, 'code');
+  return /^BK-[A-Z0-9]{5}$/.test(code) ? `/desk?code=${code}` : undefined;
 }
 /** Check a unit back in; a Damaged grade sends it for repair. */
 export async function checkInAction(_previous: FormState, form: FormData): Promise<FormState> {
@@ -411,6 +421,7 @@ export async function checkInAction(_previous: FormState, form: FormData): Promi
           ? `${text(form, 'tag')} checked in and sent for repair.`
           : `${text(form, 'tag')} checked in.`,
       revision: Date.now(),
+      redirectTo: deskBack(form),
     };
   } catch (error) {
     return failed(error, form);
