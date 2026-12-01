@@ -1,0 +1,21 @@
+@import 'tailwindcss';
+:root {
+  --paper: #eef1ee;
+  --card: #fafbf9;
+  --ink: #14201c;
+  --ink-muted: #5a6762;
+  --line: #d6ddd9;
+  --accent: #1f5e4e;
+  --tag: #f4c430;
+}
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: sans-serif;
+  margin: 0;
+  padding: 2rem;
+}
+footer {
+  margin-top: 4rem;
+  color: var(--ink-muted);
+}
