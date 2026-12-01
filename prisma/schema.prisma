@@ -1,0 +1,212 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  BORROWER
+  MANAGER
+}
+
+enum ItemState {
+  ACTIVE
+  MAINTENANCE
+  RETIRED
+}
+
+enum ReservationStatus {
+  BOOKED
+  CHECKED_OUT
+  COMPLETED
+  CANCELLED
+}
+
+enum ConditionGrade {
+  EXCELLENT
+  GOOD
+  FAIR
+  DAMAGED
+}
+
+enum ReportKind {
+  CHECKOUT
+  RETURN
+  INSPECTION
+}
+
+enum EventType {
+  ITEM_CREATED
+  RESERVED
+  RESERVATION_CANCELLED
+  CHECKED_OUT
+  RETURNED
+  CONDITION_RECORDED
+  MAINTENANCE_STARTED
+  MAINTENANCE_ENDED
+  ITEM_UPDATED
+}
+
+model User {
+  id            String            @id @default(uuid()) @db.Uuid
+  email         String            @unique @db.VarChar(254)
+  name          String            @db.VarChar(100)
+  passwordHash  String            @db.VarChar(255)
+  role          Role              @default(BORROWER)
+  isDemo        Boolean           @default(false)
+  createdAt     DateTime          @default(now()) @db.Timestamptz(3)
+  sessions      Session[]
+  reservations  Reservation[]
+  borrowedLoans Loan[]            @relation("Borrower")
+  checkouts     Loan[]            @relation("CheckoutManager")
+  returns       Loan[]            @relation("ReturnManager")
+  reports       ConditionReport[]
+  events        CustodyEvent[]    @relation("EventActor")
+  subjectEvents CustodyEvent[]    @relation("EventSubject")
+}
+
+model Session {
+  id         String   @id @default(uuid()) @db.Uuid
+  tokenHash  String   @unique @db.Char(64)
+  userId     String   @db.Uuid
+  expiresAt  DateTime @db.Timestamptz(3)
+  lastSeenAt DateTime @default(now()) @db.Timestamptz(3)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model LoginAttempt {
+  id        String   @id @default(uuid()) @db.Uuid
+  emailHash String   @db.Char(64)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([emailHash, createdAt])
+}
+
+model Category {
+  id    String @id @default(uuid()) @db.Uuid
+  name  String @db.VarChar(80)
+  slug  String @unique @db.VarChar(80)
+  items Item[]
+}
+
+model Location {
+  id    String @id @default(uuid()) @db.Uuid
+  name  String @unique @db.VarChar(100)
+  items Item[]
+}
+
+model Item {
+  id               String            @id @default(uuid()) @db.Uuid
+  assetTag         String            @unique @db.VarChar(7)
+  name             String            @db.VarChar(120)
+  brand            String            @db.VarChar(80)
+  model            String            @db.VarChar(80)
+  serialNumber     String?           @db.VarChar(100)
+  description      String            @db.VarChar(3000)
+  categoryId       String            @db.Uuid
+  locationId       String            @db.Uuid
+  photoUrl         String            @db.VarChar(2048)
+  photoCredit      String?           @db.VarChar(2000)
+  state            ItemState         @default(ACTIVE)
+  currentCondition ConditionGrade    @default(GOOD)
+  createdAt        DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime          @updatedAt @db.Timestamptz(3)
+  category         Category          @relation(fields: [categoryId], references: [id])
+  location         Location          @relation(fields: [locationId], references: [id])
+  reservations     Reservation[]
+  loans            Loan[]
+  reports          ConditionReport[]
+  events           CustodyEvent[]
+
+  @@index([categoryId, state])
+  @@index([locationId])
+}
+
+model Reservation {
+  id       String                    @id @default(uuid()) @db.Uuid
+  itemId   String                    @db.Uuid
+  userId   String                    @db.Uuid
+  startsAt DateTime                  @db.Timestamptz(3)
+  endsAt   DateTime                  @db.Timestamptz(3)
+  status   ReservationStatus         @default(BOOKED)
+  // Generated column, exclusion and CHECK constraints are owned by handwritten SQL.
+  // See migrations/202612010001_initial/migration.sql; never use db push.
+  period   Unsupported("tstzrange")? @default(dbgenerated("tstzrange(\"startsAt\", \"endsAt\", '[)'::text)"))
+  item     Item                      @relation(fields: [itemId], references: [id])
+  user     User                      @relation(fields: [userId], references: [id])
+  loan     Loan?
+  events   CustodyEvent[]
+
+  @@index([itemId, startsAt])
+  @@index([userId, status])
+}
+
+model Loan {
+  id             String            @id @default(uuid()) @db.Uuid
+  itemId         String            @db.Uuid
+  reservationId  String            @unique @db.Uuid
+  borrowerId     String            @db.Uuid
+  checkedOutById String            @db.Uuid
+  checkedOutAt   DateTime          @default(now()) @db.Timestamptz(3)
+  dueAt          DateTime          @db.Timestamptz(3)
+  returnedAt     DateTime?         @db.Timestamptz(3)
+  returnedById   String?           @db.Uuid
+  item           Item              @relation(fields: [itemId], references: [id])
+  reservation    Reservation       @relation(fields: [reservationId], references: [id])
+  borrower       User              @relation("Borrower", fields: [borrowerId], references: [id])
+  checkedOutBy   User              @relation("CheckoutManager", fields: [checkedOutById], references: [id])
+  returnedBy     User?             @relation("ReturnManager", fields: [returnedById], references: [id])
+  reports        ConditionReport[]
+  events         CustodyEvent[]
+
+  // loan_one_open_per_item and loan_open_due are partial indexes in the migration.
+  @@index([borrowerId])
+}
+
+model ConditionReport {
+  id           String         @id @default(uuid()) @db.Uuid
+  itemId       String         @db.Uuid
+  loanId       String?        @db.Uuid
+  kind         ReportKind
+  grade        ConditionGrade
+  notes        String         @db.VarChar(2000)
+  photoUrl     String?        @db.VarChar(2048)
+  reportedById String         @db.Uuid
+  createdAt    DateTime       @default(now()) @db.Timestamptz(3)
+  item         Item           @relation(fields: [itemId], references: [id])
+  loan         Loan?          @relation(fields: [loanId], references: [id])
+  reportedBy   User           @relation(fields: [reportedById], references: [id])
+
+  @@index([itemId, createdAt])
+  @@index([loanId])
+}
+
+model CustodyEvent {
+  // UPDATE/DELETE rejected by immutable_custody trigger in the handwritten migration.
+  id            String       @id @default(uuid()) @db.Uuid
+  itemId        String       @db.Uuid
+  type          EventType
+  actorId       String       @db.Uuid
+  subjectUserId String?      @db.Uuid
+  reservationId String?      @db.Uuid
+  loanId        String?      @db.Uuid
+  data          Json
+  occurredAt    DateTime     @default(now()) @db.Timestamptz(3)
+  item          Item         @relation(fields: [itemId], references: [id])
+  actor         User         @relation("EventActor", fields: [actorId], references: [id])
+  subjectUser   User?        @relation("EventSubject", fields: [subjectUserId], references: [id])
+  reservation   Reservation? @relation(fields: [reservationId], references: [id])
+  loan          Loan?        @relation(fields: [loanId], references: [id])
+
+  @@index([itemId, occurredAt(sort: Desc)])
+  @@index([actorId])
+  @@index([subjectUserId])
+  @@index([reservationId])
+  @@index([loanId])
+}
