@@ -69,6 +69,16 @@ describe('database sessions and password auth', () => {
     await expect(users.login(null, signup)).rejects.toHaveProperty('code', 'INVALID_CREDENTIALS');
     await expect(users.signup(null, { ...signup, password: 'password123' })).rejects.toThrow();
   });
+  it('refreshes a session only once when requests arrive concurrently', async () => {
+    const session = await users.signup(null, signup);
+    clock = new Date(+clock + DAY);
+    const results = await Promise.all([
+      users.validateSession(null, session.token),
+      users.validateSession(null, session.token),
+    ]);
+    expect(results.filter((r) => r?.refreshed)).toHaveLength(1);
+    expect(results.every((r) => r?.user.id === session.user.id)).toBe(true);
+  });
   it('demo sign-in requires DEMO_MODE and a seeded isDemo account', async () => {
     const previous = env.DEMO_MODE;
     env.DEMO_MODE = false;
