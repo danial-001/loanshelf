@@ -25,6 +25,12 @@ enum ReservationStatus {
   CANCELLED
 }
 
+enum BookingStatus {
+  ACTIVE
+  CANCELLED
+  COMPLETED
+}
+
 enum ConditionGrade {
   EXCELLENT
   GOOD
@@ -66,6 +72,7 @@ model User {
   reports       ConditionReport[]
   events        CustodyEvent[]    @relation("EventActor")
   subjectEvents CustodyEvent[]    @relation("EventSubject")
+  bookings      Booking[]
 }
 
 model Session {
@@ -89,10 +96,10 @@ model LoginAttempt {
 }
 
 model Category {
-  id    String @id @default(uuid()) @db.Uuid
-  name  String @db.VarChar(80)
-  slug  String @unique @db.VarChar(80)
-  items Item[]
+  id     String  @id @default(uuid()) @db.Uuid
+  name   String  @db.VarChar(80)
+  slug   String  @unique @db.VarChar(80)
+  models Model[]
 }
 
 model Location {
@@ -101,50 +108,85 @@ model Location {
   items Item[]
 }
 
+// A catalogue entry people browse and book (ADR 008). Units are Items.
+model Model {
+  id          String   @id @default(uuid()) @db.Uuid
+  slug        String   @unique @db.VarChar(80)
+  name        String   @db.VarChar(120)
+  brand       String   @db.VarChar(80)
+  modelName   String   @db.VarChar(80)
+  categoryId  String   @db.Uuid
+  description String   @db.VarChar(3000)
+  specs       Json     @default("[]")
+  inTheBag    String   @default("") @db.VarChar(1000)
+  photoUrl    String   @db.VarChar(2048)
+  photoCredit String?  @db.VarChar(2000)
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  category    Category @relation(fields: [categoryId], references: [id])
+  units       Item[]
+
+  @@index([categoryId])
+}
+
+// One physical unit with its own asset tag, QR label and custody history.
 model Item {
   id               String            @id @default(uuid()) @db.Uuid
   assetTag         String            @unique @db.VarChar(7)
-  name             String            @db.VarChar(120)
-  brand            String            @db.VarChar(80)
-  model            String            @db.VarChar(80)
+  modelId          String            @db.Uuid
   serialNumber     String?           @db.VarChar(100)
-  description      String            @db.VarChar(3000)
-  categoryId       String            @db.Uuid
   locationId       String            @db.Uuid
-  photoUrl         String            @db.VarChar(2048)
-  photoCredit      String?           @db.VarChar(2000)
   state            ItemState         @default(ACTIVE)
   currentCondition ConditionGrade    @default(GOOD)
   createdAt        DateTime          @default(now()) @db.Timestamptz(3)
   updatedAt        DateTime          @updatedAt @db.Timestamptz(3)
-  category         Category          @relation(fields: [categoryId], references: [id])
+  model            Model             @relation(fields: [modelId], references: [id])
   location         Location          @relation(fields: [locationId], references: [id])
   reservations     Reservation[]
   loans            Loan[]
   reports          ConditionReport[]
   events           CustodyEvent[]
 
-  @@index([categoryId, state])
+  @@index([modelId, state])
   @@index([locationId])
 }
 
+// A kit: reservations made together, all or nothing (ADR 008).
+model Booking {
+  id           String        @id @default(uuid()) @db.Uuid
+  code         String        @unique @db.VarChar(12)
+  userId       String        @db.Uuid
+  startsAt     DateTime      @db.Timestamptz(3)
+  endsAt       DateTime      @db.Timestamptz(3)
+  status       BookingStatus @default(ACTIVE)
+  createdAt    DateTime      @default(now()) @db.Timestamptz(3)
+  // CHECK (endsAt > startsAt) lives in migrations/202612020001_models_kits.
+  user         User          @relation(fields: [userId], references: [id])
+  reservations Reservation[]
+
+  @@index([userId, status])
+  @@index([startsAt])
+}
+
 model Reservation {
-  id       String                    @id @default(uuid()) @db.Uuid
-  itemId   String                    @db.Uuid
-  userId   String                    @db.Uuid
-  startsAt DateTime                  @db.Timestamptz(3)
-  endsAt   DateTime                  @db.Timestamptz(3)
-  status   ReservationStatus         @default(BOOKED)
+  id        String                    @id @default(uuid()) @db.Uuid
+  itemId    String                    @db.Uuid
+  userId    String                    @db.Uuid
+  startsAt  DateTime                  @db.Timestamptz(3)
+  endsAt    DateTime                  @db.Timestamptz(3)
+  status    ReservationStatus         @default(BOOKED)
+  bookingId String?                   @db.Uuid
   // Generated column, exclusion and CHECK constraints are owned by handwritten SQL.
   // See migrations/202612010001_initial/migration.sql; never use db push.
-  period   Unsupported("tstzrange")? @default(dbgenerated("tstzrange(\"startsAt\", \"endsAt\", '[)'::text)"))
-  item     Item                      @relation(fields: [itemId], references: [id])
-  user     User                      @relation(fields: [userId], references: [id])
-  loan     Loan?
-  events   CustodyEvent[]
+  period    Unsupported("tstzrange")? @default(dbgenerated("tstzrange(\"startsAt\", \"endsAt\", '[)'::text)"))
+  item      Item                      @relation(fields: [itemId], references: [id])
+  user      User                      @relation(fields: [userId], references: [id])
+  booking   Booking?                  @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  loan      Loan?
+  events    CustodyEvent[]
 
   @@index([itemId, startsAt])
   @@index([userId, status])
+  @@index([bookingId])
 }
 
 model Loan {

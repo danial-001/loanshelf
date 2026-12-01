@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   assetTagPattern,
   assertReservationPolicy,
+  assertKitPolicy,
+  dayAvailability,
+  nextWindowForKit,
   catalogueStatus,
   DAY,
   grades,
@@ -68,4 +71,45 @@ describe('catalogue and condition', () => {
   it.each(['ls-0001', 'LS-123', 'LS-12345', 'LS-ABCD'])('rejects asset tag %s', (tag) =>
     expect(assetTagPattern.test(tag)).toBe(false),
   );
+});
+
+describe('kits', () => {
+  const at = (h: number) => new Date(Date.UTC(2026, 11, 5, h));
+  const iv = (a: number, b: number) => ({ startsAt: at(a), endsAt: at(b) });
+  it('finds the first window where every model has a free unit', () => {
+    // Model A: one unit booked 10–14. Model B: two units booked 10–12 and 11–16.
+    const result = nextWindowForKit(at(10), 2 * 3600000, [
+      [[iv(10, 14)]],
+      [[iv(10, 12)], [iv(11, 16)]],
+    ]);
+    expect(result).toEqual(iv(14, 16));
+  });
+  it('returns the requested window when everything is free', () => {
+    expect(nextWindowForKit(at(9), 3600000, [[[]], [[]]])).toEqual(iv(9, 10));
+  });
+  it('throws when a model has no bookable unit', () => {
+    expect(() => nextWindowForKit(at(9), 3600000, [[]])).toThrow();
+  });
+  it('enforces kit size and uniqueness', () => {
+    expect(() => assertKitPolicy([])).toThrow();
+    expect(() => assertKitPolicy(['a', 'a'])).toThrow();
+    expect(() => assertKitPolicy(['a', 'b', 'c', 'd', 'e', 'f'])).toThrow();
+    expect(() => assertKitPolicy(['a', 'b'])).not.toThrow();
+  });
+  it('labels a day free, some, booked or repair', () => {
+    const day = iv(0, 24);
+    const unit = (
+      state: 'ACTIVE' | 'MAINTENANCE',
+      bookings: { startsAt: Date; endsAt: Date }[] = [],
+    ) => ({
+      state,
+      openLoan: false,
+      bookings,
+    });
+    expect(dayAvailability([unit('ACTIVE'), unit('ACTIVE')], day)).toBe('free');
+    expect(dayAvailability([unit('ACTIVE'), unit('ACTIVE', [iv(10, 12)])], day)).toBe('some');
+    expect(dayAvailability([unit('ACTIVE', [iv(10, 12)])], day)).toBe('booked');
+    expect(dayAvailability([unit('MAINTENANCE')], day)).toBe('repair');
+    expect(dayAvailability([unit('ACTIVE'), unit('MAINTENANCE')], day)).toBe('some');
+  });
 });

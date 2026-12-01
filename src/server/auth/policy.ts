@@ -7,6 +7,9 @@ const signedIn = (actor: Actor) => actor !== null && actor.role !== 'SYSTEM';
 const manager = (actor: Actor) => signedIn(actor) && actor?.role === 'MANAGER';
 const policies = {
   'items.read': () => true,
+  'catalogue.read': () => true,
+  'bookings.create': (a: Actor) => signedIn(a) && a?.role === 'BORROWER',
+  'bookings.read': signedIn,
   'items.manage': manager,
   'reservations.create': (a: Actor) => signedIn(a) && a?.role === 'BORROWER',
   'reservations.cancel': (a: Actor, r?: Resource) =>
@@ -21,7 +24,7 @@ const policies = {
   seed: (a: Actor) => a === SYSTEM_ACTOR,
 } satisfies Record<string, (actor: Actor, resource?: Resource) => boolean>;
 export type Action = keyof typeof policies;
-type PublicAction = 'items.read' | 'auth' | 'seed';
+type PublicAction = 'items.read' | 'catalogue.read' | 'auth' | 'seed';
 export function assertCan(actor: Actor, action: PublicAction, resource?: Resource): void;
 export function assertCan(
   actor: Actor,

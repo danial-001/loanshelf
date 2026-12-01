@@ -1,14 +1,19 @@
 # Catalogue photo credits
 
-Verified on 2026-12-01 against the Wikimedia Commons file pages. All people, inventory and lending history in LoanShelf are fictional demo data. These are representative photographs, reused across four physical demo units of each equipment type; they are not photographs of a real lab inventory.
+All from Wikimedia Commons, licences read from each file page via the Commons API on 2 December 2026. Changes: white margins trimmed, light-grey backgrounds lifted to white (Zoom H1), padded to a square, resized to 900 px, WebP. They are photographs of each model, not of a real lab inventory; every person and booking in LoanShelf is fictional demo data. Derivatives of CC BY-SA files stay CC BY-SA.
 
-Changes: auto-orientation, maximum 1200px long edge, WebP compression and metadata removal. The lighting.webp derivative remains licensed CC BY-SA 4.0. Photo licences apply to the photographs, independently of application source code. Attribution is also stored on each Item and shown on item pages.
-
-| Local file | Source page | Author | Licence |
+| File | Source | Author | Licence |
 |---|---|---|---|
-| [camera.webp](camera.webp) | [Source](https://commons.wikimedia.org/wiki/File:Canon_300D_2026_03.jpg) | Perituss | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| [lens.webp](lens.webp) | [Source](https://commons.wikimedia.org/wiki/File:Camera_lens_(29030649476).jpg) | freestocks.org | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| [audio.webp](audio.webp) | [Source](https://commons.wikimedia.org/wiki/File:Zoom_H4n.jpg) | Hens Zimmerman; white balance by Hic et Nunc | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) |
-| [lighting.webp](lighting.webp) | [Source](https://commons.wikimedia.org/wiki/File:Photo_studio_flash.jpg) | Dmitry Makeev | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
-| [microscope.webp](microscope.webp) | [Source](https://commons.wikimedia.org/wiki/File:Microscope_01.jpg) | Abdsomod | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| [tripod.webp](tripod.webp) | [Source](https://commons.wikimedia.org/wiki/File:Manfrotto_Tripod_(53816736599).jpg) | Tony Webster | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) |
+| canon-eos-7d.webp | [Canon EOS 7D DSLR body front.jpg](https://commons.wikimedia.org/wiki/File:Canon_EOS_7D_DSLR_body_front.jpg) | Lucasbosch | CC BY-SA 4.0 |
+| canon-eos-5d-mk2.webp | [Canon EOS 5D Mark II with 50mm 1.4 edit1.jpg](https://commons.wikimedia.org/wiki/File:Canon_EOS_5D_Mark_II_with_50mm_1.4_edit1.jpg) | Charles Lanteigne; edited by jjron (increased canvas size) | CC BY-SA 3.0 |
+| sony-a700.webp | [Sony-Alpha-A700-Front.jpg](https://commons.wikimedia.org/wiki/File:Sony-Alpha-A700-Front.jpg) | Evan-Amos | Public domain |
+| nikon-d200.webp | [Nikon-D200-and-Lens.jpg](https://commons.wikimedia.org/wiki/File:Nikon-D200-and-Lens.jpg) | Evan-Amos | CC BY-SA 3.0 |
+| canon-ef-100-macro.webp | [Canon EF 100mm f2.8L Macro IS USM front angled.jpg](https://commons.wikimedia.org/wiki/File:Canon_EF_100mm_f2.8L_Macro_IS_USM_front_angled.jpg) | Lucasbosch | CC BY-SA 3.0 |
+| zoom-h1.webp | [Zoom H1 Handy Recorder.jpg](https://commons.wikimedia.org/wiki/File:Zoom_H1_Handy_Recorder.jpg) | Marie-Lan Nguyen | CC BY 2.5 |
+| blue-yeti.webp | [Yeti-USB-Microphone.jpg](https://commons.wikimedia.org/wiki/File:Yeti-USB-Microphone.jpg) | Evan-Amos | Public domain |
+| sony-mdr-cd580.webp | [Sony-MDR-CD580-Headphones.jpg](https://commons.wikimedia.org/wiki/File:Sony-MDR-CD580-Headphones.jpg) | Evan-Amos | Public domain |
+| sony-ecm-ms907.webp | [Sony-Microphone-ECM-MS907.jpg](https://commons.wikimedia.org/wiki/File:Sony-Microphone-ECM-MS907.jpg) | Evan-Amos | Public domain |
+| canon-speedlite-188a.webp | [Speedlite188a vorn.jpg](https://commons.wikimedia.org/wiki/File:Speedlite188a_vorn.jpg) | Frank Murmann | CC BY-SA 3.0 |
+| gitzo-1541t.webp | [Gitzo 1541T Traveler Carbon Fiber Tripod Front Angled Opened.jpg](https://commons.wikimedia.org/wiki/File:Gitzo_1541T_Traveler_Carbon_Fiber_Tripod_Front_Angled_Opened.jpg) | Lucasbosch | CC BY-SA 4.0 |
+| joby-gorillapod.webp | [Gorillapod-with-camera.jpg](https://commons.wikimedia.org/wiki/File:Gorillapod-with-camera.jpg) | Evan-Amos | Public domain |
+| olympus-ch2.webp | [Olympus CH2 microscope 1.jpg](https://commons.wikimedia.org/wiki/File:Olympus_CH2_microscope_1.jpg) | Amada44 | CC BY-SA 3.0 |

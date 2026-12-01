@@ -1,56 +1,119 @@
 [
   {
-    "key": "camera",
-    "file": "camera.webp",
-    "source": "https://commons.wikimedia.org/wiki/File:Canon_300D_2026_03.jpg",
-    "download": "https://upload.wikimedia.org/wikipedia/commons/4/4a/Canon_300D_2026_03.jpg",
-    "author": "Perituss",
-    "licence": "CC0 1.0",
-    "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
-  },
-  {
-    "key": "lens",
-    "file": "lens.webp",
-    "source": "https://commons.wikimedia.org/wiki/File:Camera_lens_(29030649476).jpg",
-    "download": "https://upload.wikimedia.org/wikipedia/commons/e/e4/Camera_lens_(29030649476).jpg",
-    "author": "freestocks.org",
-    "licence": "CC0 1.0",
-    "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
-  },
-  {
-    "key": "audio",
-    "file": "audio.webp",
-    "source": "https://commons.wikimedia.org/wiki/File:Zoom_H4n.jpg",
-    "download": "https://upload.wikimedia.org/wikipedia/commons/a/a0/Zoom_H4n.jpg",
-    "author": "Hens Zimmerman; white balance by Hic et Nunc",
-    "licence": "CC BY 2.0",
-    "licenceUrl": "https://creativecommons.org/licenses/by/2.0/"
-  },
-  {
-    "key": "lighting",
-    "file": "lighting.webp",
-    "source": "https://commons.wikimedia.org/wiki/File:Photo_studio_flash.jpg",
-    "download": "https://upload.wikimedia.org/wikipedia/commons/f/f5/Photo_studio_flash.jpg",
-    "author": "Dmitry Makeev",
+    "key": "canon-eos-7d",
+    "file": "canon-eos-7d.webp",
+    "title": "Canon EOS 7D DSLR body front.jpg",
+    "author": "Lucasbosch",
     "licence": "CC BY-SA 4.0",
-    "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Canon_EOS_7D_DSLR_body_front.jpg"
   },
   {
-    "key": "microscope",
-    "file": "microscope.webp",
-    "source": "https://commons.wikimedia.org/wiki/File:Microscope_01.jpg",
-    "download": "https://upload.wikimedia.org/wikipedia/commons/b/b4/Microscope_01.jpg",
-    "author": "Abdsomod",
-    "licence": "CC0 1.0",
-    "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+    "key": "canon-eos-5d-mk2",
+    "file": "canon-eos-5d-mk2.webp",
+    "title": "Canon EOS 5D Mark II with 50mm 1.4 edit1.jpg",
+    "author": "Charles Lanteigne; edited by jjron (increased canvas size)",
+    "licence": "CC BY-SA 3.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Canon_EOS_5D_Mark_II_with_50mm_1.4_edit1.jpg"
   },
   {
-    "key": "tripod",
-    "file": "tripod.webp",
-    "source": "https://commons.wikimedia.org/wiki/File:Manfrotto_Tripod_(53816736599).jpg",
-    "download": "https://upload.wikimedia.org/wikipedia/commons/9/94/Manfrotto_Tripod_(53816736599).jpg",
-    "author": "Tony Webster",
-    "licence": "CC BY 2.0",
-    "licenceUrl": "https://creativecommons.org/licenses/by/2.0/"
+    "key": "sony-a700",
+    "file": "sony-a700.webp",
+    "title": "Sony-Alpha-A700-Front.jpg",
+    "author": "Evan-Amos",
+    "licence": "Public domain",
+    "licenceUrl": null,
+    "source": "https://commons.wikimedia.org/wiki/File:Sony-Alpha-A700-Front.jpg"
+  },
+  {
+    "key": "nikon-d200",
+    "file": "nikon-d200.webp",
+    "title": "Nikon-D200-and-Lens.jpg",
+    "author": "Evan-Amos",
+    "licence": "CC BY-SA 3.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Nikon-D200-and-Lens.jpg"
+  },
+  {
+    "key": "canon-ef-100-macro",
+    "file": "canon-ef-100-macro.webp",
+    "title": "Canon EF 100mm f2.8L Macro IS USM front angled.jpg",
+    "author": "Lucasbosch",
+    "licence": "CC BY-SA 3.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Canon_EF_100mm_f2.8L_Macro_IS_USM_front_angled.jpg"
+  },
+  {
+    "key": "zoom-h1",
+    "file": "zoom-h1.webp",
+    "title": "Zoom H1 Handy Recorder.jpg",
+    "author": "Marie-Lan Nguyen",
+    "licence": "CC BY 2.5",
+    "licenceUrl": "https://creativecommons.org/licenses/by/2.5",
+    "source": "https://commons.wikimedia.org/wiki/File:Zoom_H1_Handy_Recorder.jpg"
+  },
+  {
+    "key": "blue-yeti",
+    "file": "blue-yeti.webp",
+    "title": "Yeti-USB-Microphone.jpg",
+    "author": "Evan-Amos",
+    "licence": "Public domain",
+    "licenceUrl": null,
+    "source": "https://commons.wikimedia.org/wiki/File:Yeti-USB-Microphone.jpg"
+  },
+  {
+    "key": "sony-mdr-cd580",
+    "file": "sony-mdr-cd580.webp",
+    "title": "Sony-MDR-CD580-Headphones.jpg",
+    "author": "Evan-Amos",
+    "licence": "Public domain",
+    "licenceUrl": null,
+    "source": "https://commons.wikimedia.org/wiki/File:Sony-MDR-CD580-Headphones.jpg"
+  },
+  {
+    "key": "sony-ecm-ms907",
+    "file": "sony-ecm-ms907.webp",
+    "title": "Sony-Microphone-ECM-MS907.jpg",
+    "author": "Evan-Amos",
+    "licence": "Public domain",
+    "licenceUrl": null,
+    "source": "https://commons.wikimedia.org/wiki/File:Sony-Microphone-ECM-MS907.jpg"
+  },
+  {
+    "key": "canon-speedlite-188a",
+    "file": "canon-speedlite-188a.webp",
+    "title": "Speedlite188a vorn.jpg",
+    "author": "Frank Murmann",
+    "licence": "CC BY-SA 3.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Speedlite188a_vorn.jpg"
+  },
+  {
+    "key": "gitzo-1541t",
+    "file": "gitzo-1541t.webp",
+    "title": "Gitzo 1541T Traveler Carbon Fiber Tripod Front Angled Opened.jpg",
+    "author": "Lucasbosch",
+    "licence": "CC BY-SA 4.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Gitzo_1541T_Traveler_Carbon_Fiber_Tripod_Front_Angled_Opened.jpg"
+  },
+  {
+    "key": "joby-gorillapod",
+    "file": "joby-gorillapod.webp",
+    "title": "Gorillapod-with-camera.jpg",
+    "author": "Evan-Amos",
+    "licence": "Public domain",
+    "licenceUrl": null,
+    "source": "https://commons.wikimedia.org/wiki/File:Gorillapod-with-camera.jpg"
+  },
+  {
+    "key": "olympus-ch2",
+    "file": "olympus-ch2.webp",
+    "title": "Olympus CH2 microscope 1.jpg",
+    "author": "Amada44",
+    "licence": "CC BY-SA 3.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Olympus_CH2_microscope_1.jpg"
   }
 ]

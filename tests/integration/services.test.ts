@@ -44,7 +44,7 @@ const createItem = (assetTag: string) =>
     description: 'Fixture camera',
     categoryId: f.categoryId,
     locationId: f.locationId,
-    photoUrl: '/catalogue/camera.webp',
+    photoUrl: '/catalogue/canon-eos-7d.webp',
   });
 const walkUp = () => ({
   walkUp: { itemId: f.itemId, borrowerId: f.borrowerId },
@@ -158,14 +158,31 @@ describe('loans and custody transactions', () => {
     ).toBe(0);
     expect(await eventTypes()).toEqual(['RESERVED']);
   });
-  it('checks out an existing reservation only in its window and refuses duplicate checkout', async () => {
+  it('allows early pickup when the unit is free, then refuses a duplicate checkout', async () => {
     const booking = await reservations.create(borrower, bookingInput());
     const input = { reservationId: booking.id, dueAt: booking.endsAt, condition };
-    await expect(loans.checkOut(manager, input)).rejects.toHaveProperty('code', 'INVALID_STATE');
-    clock = booking.startsAt;
     await loans.checkOut(manager, input);
+    const moved = await db.reservation.findUniqueOrThrow({ where: { id: booking.id } });
+    expect(+moved.startsAt).toBe(+clock);
     await expect(loans.checkOut(manager, input)).rejects.toHaveProperty('code', 'OPEN_LOAN');
     expect(await eventTypes()).toEqual(['RESERVED', 'CHECKED_OUT', 'CONDITION_RECORDED']);
+  });
+  it('the database refuses an early pickup that would overlap someone else', async () => {
+    const later = await reservations.create(borrower, {
+      ...bookingInput(),
+      startsAt: new Date(+clock + 3 * 3600000),
+      endsAt: new Date(+clock + 6 * 3600000),
+    });
+    await rawReservation(
+      f.itemId,
+      f.managerId,
+      new Date(+clock + 3600000),
+      new Date(+clock + 2 * 3600000),
+    );
+    await expect(
+      loans.checkOut(manager, { reservationId: later.id, dueAt: later.endsAt, condition }),
+    ).rejects.toHaveProperty('code', 'RESERVATION_CONFLICT');
+    expect(await db.loan.count()).toBe(0);
   });
   it('early return frees the window; damaged return creates maintenance and exact events', async () => {
     const loan = await loans.checkOut(manager, walkUp());

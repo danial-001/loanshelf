@@ -4,7 +4,7 @@ import { assertCan, type Actor } from '@/server/auth/policy';
 import { DomainError } from '@/domain/errors';
 import { stateAfterReturn } from '@/domain/booking';
 import { conditionSchema, idSchema } from '@/lib/schemas';
-import { createBooking } from './reservations';
+import { createBooking, settleBooking } from './reservations';
 import { uploadPhoto, photoFileSchema } from './photos';
 import { event, lockBorrower, lockItem, mutation, nowFor, type ServiceContext } from './context';
 const checkoutSchema = z
@@ -44,14 +44,17 @@ export function loanServices(context: ServiceContext = {}) {
           ? await tx.reservation.findUniqueOrThrow({ where: { id: original.id } })
           : null;
         if (reservation) {
-          if (
-            reservation.status !== 'BOOKED' ||
-            +now < +reservation.startsAt ||
-            +now >= +reservation.endsAt
-          )
-            throw new DomainError('INVALID_STATE', 'Check out during the reserved pickup window.');
+          if (reservation.status !== 'BOOKED' || +now >= +reservation.endsAt)
+            throw new DomainError('INVALID_STATE', 'This booking can no longer be picked up.');
           if (+data.dueAt <= +now || +data.dueAt > +reservation.endsAt)
             throw new DomainError('INVALID_INPUT', 'Due time must fit inside the reservation.');
+          if (+now < +reservation.startsAt)
+            // Early pickup: pull the start forward. The exclusion constraint refuses this
+            // (RESERVATION_CONFLICT) if someone else holds the unit in between.
+            reservation = await tx.reservation.update({
+              where: { id: reservation.id },
+              data: { startsAt: now },
+            });
         } else {
           reservation = await createBooking(tx, userId, itemId, now, data.dueAt, now);
           await event(
@@ -154,6 +157,7 @@ export function loanServices(context: ServiceContext = {}) {
           where: { id: loan.reservationId },
           data: { status: 'COMPLETED', endsAt },
         });
+        await settleBooking(tx, loan.reservation.bookingId);
         await tx.conditionReport.create({
           data: {
             itemId: loan.itemId,

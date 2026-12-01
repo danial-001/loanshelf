@@ -48,3 +48,54 @@ export function availabilityDays(bookings: Interval[], now: Date, timeZone: stri
     };
   });
 }
+
+/** The coming weekend in lab time: Friday 10:00 → Sunday 18:00 (next week once Friday 10:00 has passed). */
+export function defaultWeekend(now: Date, timeZone: string) {
+  const zoned = Temporal.Instant.from(now.toISOString()).toZonedDateTimeISO(timeZone);
+  let friday = zoned.startOfDay().add({ days: (5 - zoned.dayOfWeek + 7) % 7 });
+  let start = friday.add({ hours: 10 });
+  if (Temporal.ZonedDateTime.compare(start, zoned) <= 0) {
+    friday = friday.add({ days: 7 });
+    start = friday.add({ hours: 10 });
+  }
+  const end = friday.add({ days: 2, hours: 18 });
+  return { startsAt: new Date(start.epochMilliseconds), endsAt: new Date(end.epochMilliseconds) };
+}
+
+/** `count` consecutive lab-local days starting with the day that contains `from`. */
+export function labDays(from: Date, count: number, timeZone: string) {
+  const first = Temporal.Instant.from(from.toISOString()).toZonedDateTimeISO(timeZone).startOfDay();
+  return Array.from({ length: count }, (_, i) => {
+    const day = first.add({ days: i });
+    return {
+      label: day.toLocaleString('en-GB', { weekday: 'short' }),
+      date: day.toPlainDate().toString(),
+      startsAt: new Date(day.epochMilliseconds),
+      endsAt: new Date(day.add({ days: 1 }).epochMilliseconds),
+    };
+  });
+}
+
+/** "Fri 5 Dec, 10:00" in lab time. */
+export function formatShort(date: Date | string, timeZone: string) {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone,
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(new Date(date));
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? '';
+  return `${get('weekday')} ${get('day')} ${get('month')}, ${get('hour')}:${get('minute')}`;
+}
+
+/** "2 days 8 hours" */
+export function formatDuration(ms: number) {
+  const hours = Math.round(ms / 3600000);
+  const days = Math.floor(hours / 24),
+    rest = hours % 24;
+  const part = (n: number, w: string) => (n ? `${n} ${w}${n === 1 ? '' : 's'}` : '');
+  return [part(days, 'day'), part(rest, 'hour')].filter(Boolean).join(' ') || 'under an hour';
+}

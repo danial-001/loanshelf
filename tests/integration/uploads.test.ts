@@ -19,7 +19,7 @@ afterAll(async () => {
 });
 describe('manager photo upload boundary', () => {
   it('stores a local upload and serves it with a fixed safe content type', async () => {
-    const bytes = await readFile('public/catalogue/camera.webp');
+    const bytes = await readFile('public/catalogue/canon-eos-7d.webp');
     const url = await uploadPhoto(
       manager,
       new File([bytes], 'camera.webp', { type: 'image/webp' }),
@@ -76,7 +76,7 @@ describe('manager photo upload boundary', () => {
     expect(calls).toBe(0);
   });
   it('normalizes a real image and handles storage failure without database writes', async () => {
-    const data = await readFile('public/catalogue/camera.webp');
+    const data = await readFile('public/catalogue/canon-eos-7d.webp');
     const file = new File([data], 'camera.webp', { type: 'image/webp' });
     const url = await uploadPhoto(manager, file, {
       put: async (bytes) => {

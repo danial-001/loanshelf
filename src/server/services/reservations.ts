@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import { z } from 'zod';
 import { db } from '@/server/db/client';
 import { assertCan, type Actor } from '@/server/auth/policy';
@@ -13,6 +14,40 @@ import {
   type ServiceContext,
   type Tx,
 } from './context';
+const CODE_ALPHABET = 'ACDEFGHJKMNPQRTVWXY34679';
+/** Short human-readable pass code, e.g. BK-7Q4MX. Unique index guards collisions. */
+export async function newBookingCode(tx: Tx) {
+  for (let attempt = 0; attempt < 8; attempt++) {
+    let code = 'BK-';
+    for (let i = 0; i < 5; i++) code += CODE_ALPHABET[randomInt(CODE_ALPHABET.length)];
+    if (!(await tx.booking.findUnique({ where: { code }, select: { id: true } }))) return code;
+  }
+  throw new Error('Could not allocate a booking code.');
+}
+/** Bookings that still hold equipment or a future window count toward the limit. */
+export async function activeBookingCount(tx: Tx, userId: string, now: Date) {
+  return tx.booking.count({
+    where: {
+      userId,
+      status: 'ACTIVE',
+      OR: [{ endsAt: { gt: now } }, { reservations: { some: { status: 'CHECKED_OUT' } } }],
+    },
+  });
+}
+/** Mark a booking COMPLETED or CANCELLED once none of its reservations is live. */
+export async function settleBooking(tx: Tx, bookingId: string | null) {
+  if (!bookingId) return;
+  const rows = await tx.reservation.findMany({ where: { bookingId }, select: { status: true } });
+  if (rows.some((r) => r.status === 'BOOKED' || r.status === 'CHECKED_OUT')) return;
+  await tx.booking.update({
+    where: { id: bookingId },
+    data: { status: rows.some((r) => r.status === 'COMPLETED') ? 'COMPLETED' : 'CANCELLED' },
+  });
+}
+/**
+ * Reserve one unit. Without a bookingId this is a one-item booking: the booking limit and
+ * window policy are checked and a Booking row is created. Kits pass their own bookingId.
+ */
 export async function createBooking(
   tx: Tx,
   userId: string,
@@ -20,14 +55,18 @@ export async function createBooking(
   startsAt: Date,
   endsAt: Date,
   now: Date,
+  bookingId?: string,
 ) {
   const item = await tx.item.findUniqueOrThrow({ where: { id: itemId } });
   if (item.state !== 'ACTIVE') throw new DomainError('ITEM_UNAVAILABLE');
-  const count = await tx.reservation.count({
-    where: { userId, OR: [{ status: 'CHECKED_OUT' }, { status: 'BOOKED', endsAt: { gt: now } }] },
-  });
-  assertReservationPolicy({ startsAt, endsAt }, now, count);
-  return tx.reservation.create({ data: { itemId, userId, startsAt, endsAt } });
+  if (!bookingId) {
+    assertReservationPolicy({ startsAt, endsAt }, now, await activeBookingCount(tx, userId, now));
+    const booking = await tx.booking.create({
+      data: { code: await newBookingCode(tx), userId, startsAt, endsAt, createdAt: now },
+    });
+    bookingId = booking.id;
+  }
+  return tx.reservation.create({ data: { itemId, userId, startsAt, endsAt, bookingId } });
 }
 export function reservationServices(context: ServiceContext = {}) {
   const reader = context.tx ?? db;
@@ -95,6 +134,7 @@ export function reservationServices(context: ServiceContext = {}) {
           where: { id },
           data: { status: 'CANCELLED' },
         });
+        await settleBooking(tx, booking.bookingId);
         await event(
           tx,
           {
@@ -135,12 +175,16 @@ export function reservationServices(context: ServiceContext = {}) {
       assertCan(actor, 'loans.mine');
       const rows = await reader.reservation.findMany({
         where: { userId: actor.id },
-        include: { item: { select: { assetTag: true, name: true, photoUrl: true } }, loan: true },
+        include: {
+          item: { select: { assetTag: true, model: { select: { name: true, photoUrl: true } } } },
+          loan: true,
+        },
         orderBy: { startsAt: 'desc' },
       });
       const now = +nowFor(context);
-      return rows.map((row) => ({
+      return rows.map(({ item, ...row }) => ({
         ...row,
+        item: { assetTag: item.assetTag, name: item.model.name, photoUrl: item.model.photoUrl },
         section:
           row.loan && !row.loan.returnedAt
             ? ('Now' as const)

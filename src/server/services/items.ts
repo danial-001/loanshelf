@@ -8,7 +8,81 @@ import { idSchema, itemFiltersSchema, itemSchema, tagSchema } from '@/lib/schema
 import { uploadPhoto, photoFileSchema } from './photos';
 import { availabilityDays } from '@/lib/time';
 import { env } from '@/lib/env';
-import { event, lockItem, mutation, nowFor, type ServiceContext } from './context';
+import { event, lockItem, mutation, nowFor, type ServiceContext, type Tx } from './context';
+
+const withModel = { model: { include: { category: true } }, location: true } as const;
+type UnitRow = Prisma.ItemGetPayload<{ include: typeof withModel }>;
+
+/** A unit as the rest of the app sees it: its own fields plus its model's catalogue fields. */
+export function unitView<T extends UnitRow>(unit: T) {
+  const { model, ...rest } = unit;
+  return {
+    ...rest,
+    modelId: model.id,
+    modelSlug: model.slug,
+    name: model.name,
+    brand: model.brand,
+    model: model.modelName,
+    description: model.description,
+    inTheBag: model.inTheBag,
+    photoUrl: model.photoUrl,
+    photoCredit: model.photoCredit,
+    categoryId: model.categoryId,
+    category: model.category,
+  };
+}
+
+const slugify = (v: string) =>
+  v
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 70);
+
+/** Reuse the model with the same brand/name/model, or create it (manager item editor and seed). */
+async function findOrCreateModel(
+  tx: Tx,
+  data: {
+    name: string;
+    brand: string;
+    model: string;
+    description: string;
+    categoryId: string;
+    photoUrl: string;
+    photoCredit?: string | null;
+    inTheBag?: string;
+    specs?: Prisma.InputJsonValue;
+    slug?: string;
+  },
+  now: Date,
+) {
+  // Concurrent creations of the same model wait here instead of racing on the slug.
+  const identity = `${data.brand}|${data.name}|${data.model}`;
+  await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${identity}))::text`;
+  const existing = await tx.model.findFirst({
+    where: { name: data.name, brand: data.brand, modelName: data.model },
+  });
+  if (existing) return existing;
+  let slug = data.slug ?? slugify(`${data.brand} ${data.name}`);
+  if (await tx.model.findUnique({ where: { slug }, select: { id: true } }))
+    slug = `${slug}-${(await tx.model.count()) + 1}`;
+  return tx.model.create({
+    data: {
+      slug,
+      name: data.name,
+      brand: data.brand,
+      modelName: data.model,
+      description: data.description,
+      categoryId: data.categoryId,
+      photoUrl: data.photoUrl,
+      photoCredit: data.photoCredit ?? null,
+      inTheBag: data.inTheBag ?? '',
+      specs: data.specs ?? [],
+      createdAt: now,
+    },
+  });
+}
+
 export function itemServices(context: ServiceContext = {}) {
   const reader = context.tx ?? db;
   return {
@@ -18,10 +92,13 @@ export function itemServices(context: ServiceContext = {}) {
       const now = nowFor(context);
       const where: Prisma.ItemWhereInput = { state: { not: 'RETIRED' } };
       if (filters.search)
-        where.OR = ['name', 'brand', 'model', 'assetTag'].map((key) => ({
-          [key]: { contains: filters.search, mode: 'insensitive' },
-        }));
-      if (filters.category) where.category = { slug: filters.category };
+        where.OR = [
+          { assetTag: { contains: filters.search, mode: 'insensitive' } },
+          ...(['name', 'brand', 'modelName'] as const).map((key) => ({
+            model: { [key]: { contains: filters.search, mode: 'insensitive' as const } },
+          })),
+        ];
+      if (filters.category) where.model = { category: { slug: filters.category } };
       if (filters.startsAt && filters.endsAt) {
         where.state = 'ACTIVE';
         where.loans = { none: { returnedAt: null } };
@@ -36,8 +113,7 @@ export function itemServices(context: ServiceContext = {}) {
       const rows = await reader.item.findMany({
         where,
         include: {
-          category: true,
-          location: true,
+          ...withModel,
           loans: { where: { returnedAt: null }, select: { id: true } },
           reservations: {
             where: { status: { in: ['BOOKED', 'CHECKED_OUT'] }, endsAt: { gt: now } },
@@ -47,18 +123,16 @@ export function itemServices(context: ServiceContext = {}) {
         orderBy: { assetTag: 'asc' },
       });
       return rows.map(({ loans, reservations, ...item }) => ({
-        ...item,
+        ...unitView(item),
         status: catalogueStatus(item.state, loans.length > 0, reservations, now),
       }));
     },
     async getByTag(actor: Actor, input: unknown) {
       assertCan(actor, 'items.read');
       const tag = tagSchema.parse(input);
-      const item = await reader.item.findUnique({
-        where: { assetTag: tag },
-        include: { category: true, location: true },
-      });
-      if (!item) throw new DomainError('NOT_FOUND', `No item with tag ${tag}.`);
+      const row = await reader.item.findUnique({ where: { assetTag: tag }, include: withModel });
+      if (!row) throw new DomainError('NOT_FOUND', `No item with tag ${tag}.`);
+      const item = unitView(row);
       const bookings = await reader.reservation.findMany({
         where: {
           itemId: item.id,
@@ -84,11 +158,15 @@ export function itemServices(context: ServiceContext = {}) {
     },
     async options(actor: Actor) {
       assertCan(actor, 'items.read');
-      const [categories, locations] = await Promise.all([
+      const [categories, locations, models] = await Promise.all([
         reader.category.findMany({ orderBy: { name: 'asc' } }),
         reader.location.findMany({ orderBy: { name: 'asc' } }),
+        reader.model.findMany({
+          orderBy: { name: 'asc' },
+          select: { id: true, name: true, brand: true },
+        }),
       ]);
-      return { categories, locations };
+      return { categories, locations, models };
     },
     async create(actor: Actor, input: unknown) {
       assertCan(actor, 'items.manage');
@@ -103,8 +181,19 @@ export function itemServices(context: ServiceContext = {}) {
         data.photoCredit = 'Uploaded by the lab manager.';
       }
       return mutation(context, actor, 'items.create', undefined, async (tx) => {
+        const now = nowFor(context);
+        const model = await findOrCreateModel(tx, data, now);
         const item = await tx.item.create({
-          data: { ...data, createdAt: nowFor(context), updatedAt: nowFor(context) },
+          data: {
+            assetTag: data.assetTag,
+            serialNumber: data.serialNumber ?? null,
+            locationId: data.locationId,
+            currentCondition: data.currentCondition,
+            modelId: model.id,
+            createdAt: now,
+            updatedAt: now,
+          },
+          include: withModel,
         });
         await event(
           tx,
@@ -114,9 +203,9 @@ export function itemServices(context: ServiceContext = {}) {
             actorId: actor.id,
             data: { grade: item.currentCondition },
           },
-          nowFor(context),
+          now,
         );
-        return item;
+        return unitView(item);
       });
     },
     async update(actor: Actor, input: unknown) {
@@ -133,13 +222,29 @@ export function itemServices(context: ServiceContext = {}) {
       }
       return mutation(context, actor, 'items.update', id, async (tx) => {
         await lockItem(tx, id);
-        const item = await tx.item.update({ where: { id }, data });
+        const unit = await tx.item.update({
+          where: { id },
+          data: { serialNumber: data.serialNumber ?? null, locationId: data.locationId },
+        });
+        // Catalogue fields are shared by every unit of the model.
+        await tx.model.update({
+          where: { id: unit.modelId },
+          data: {
+            name: data.name,
+            brand: data.brand,
+            modelName: data.model,
+            description: data.description,
+            categoryId: data.categoryId,
+            photoUrl: data.photoUrl,
+            photoCredit: data.photoCredit ?? null,
+          },
+        });
         await event(
           tx,
           { itemId: id, actorId: actor.id, type: 'ITEM_UPDATED', data: {} },
           nowFor(context),
         );
-        return item;
+        return unitView(await tx.item.findUniqueOrThrow({ where: { id }, include: withModel }));
       });
     },
     async setMaintenance(actor: Actor, input: unknown) {

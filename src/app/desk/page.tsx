@@ -143,7 +143,7 @@ export default async function DeskPage({
                   href={`/desk?tag=${entry.item.assetTag}`}
                 >
                   <span className="asset-tag">{entry.item.assetTag}</span>
-                  <h3>{entry.item.name}</h3>
+                  <h3>{entry.item.model.name}</h3>
                   <p>{entry.person}</p>
                   {entry.date && (
                     <time dateTime={entry.date.toISOString()}>
