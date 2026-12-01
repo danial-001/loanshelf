@@ -96,6 +96,16 @@ function nextFreeAt(units: UnitState[], window: Interval) {
 export function catalogueServices(context: ServiceContext = {}) {
   const reader = context.tx ?? db;
   return {
+    /** Page title lookup; null when the slug is unknown. */
+    async modelName(slug: string) {
+      const parsed = slugSchema.safeParse(slug);
+      if (!parsed.success) return null;
+      return (
+        (await reader.model.findUnique({ where: { slug: parsed.data }, select: { name: true } }))
+          ?.name ?? null
+      );
+    },
+
     /** Default booking window shown on the browse page: the coming weekend. */
     defaultWindow() {
       return defaultWeekend(nowFor(context), env.LAB_TIMEZONE);
@@ -117,11 +127,13 @@ export function catalogueServices(context: ServiceContext = {}) {
           })),
           { units: { some: { assetTag: { contains: f.search, mode: 'insensitive' as const } } } },
         ];
-      const models = await reader.model.findMany({
-        where,
-        include: { category: true },
-        orderBy: [{ category: { name: 'asc' } }, { name: 'asc' }],
-      });
+      const models = (
+        await reader.model.findMany({
+          where,
+          include: { category: true },
+          orderBy: { name: 'asc' },
+        })
+      ).sort((a, b) => categoryRank(a.category.slug) - categoryRank(b.category.slug));
       const units = await loadUnits(
         reader,
         { modelId: { in: models.map((m) => m.id) } },
@@ -249,6 +261,7 @@ export function catalogueServices(context: ServiceContext = {}) {
             category: m.category.slug,
             freeUnits: free,
             units: mine.length,
+            inRepair: mine.length > 0 && mine.every((u) => u.state === 'MAINTENANCE'),
             nextFreeAt: free ? null : nextFreeAt(mine, input.window),
           };
         });
@@ -256,13 +269,18 @@ export function catalogueServices(context: ServiceContext = {}) {
   };
 }
 
+/** The first spec is the card's one-line summary ("Full-frame DSLR", "Macro lens · EF"). */
 function specLine(specs: Prisma.JsonValue) {
   if (!Array.isArray(specs)) return '';
-  const first = specs.slice(0, 2) as { value?: string }[];
-  return first
-    .map((s) => s?.value ?? '')
-    .filter(Boolean)
-    .join(' · ');
+  const first = specs[0] as { value?: string } | undefined;
+  return first?.value ?? '';
+}
+
+/** Gear-room order: what people usually start a kit with comes first. */
+const CATEGORY_ORDER = ['cameras', 'lenses', 'audio', 'lighting', 'grip', 'microscopy'];
+export function categoryRank(slug: string) {
+  const i = CATEGORY_ORDER.indexOf(slug);
+  return i === -1 ? CATEGORY_ORDER.length : i;
 }
 
 export const catalogue = catalogueServices();

@@ -4,6 +4,9 @@ import { env } from '@/lib/env';
 import { ActionForm, Field, SubmitButton } from '@/components/forms';
 import { AuthLayout } from '@/components/auth-layout';
 import { demoAction, loginAction } from '@/app/actions';
+
+export const metadata = { title: 'Sign in' };
+
 export default async function Login({
   searchParams,
 }: {
@@ -13,18 +16,39 @@ export default async function Login({
   return (
     <main id="main-content">
       <AuthLayout>
-        <p className="eyebrow">Welcome back to the lab</p>
-        <h1>
-          Pick up where
-          <br />
-          you left off.
-        </h1>
-        <p className="muted">Sign in to reserve equipment and keep track of your loans.</p>
+        <h1 className="display-l">Sign in</h1>
+        {env.DEMO_MODE && (
+          <section
+            className="panel signal stack"
+            aria-labelledby="demo-h"
+            style={{ ['--gap' as string]: '10px' }}
+          >
+            <h2 id="demo-h" className="title-s">
+              Try the demo in one click
+            </h2>
+            <p className="muted" style={{ fontSize: 14 }}>
+              Everyone here is fictional and the data resets every day. A short tour guides you
+              through booking, handing over and returning gear.
+            </p>
+            <div className="row">
+              <ActionForm action={demoAction}>
+                <input type="hidden" name="role" value="BORROWER" />
+                <SubmitButton pendingText="Opening…">Book gear as Ayesha</SubmitButton>
+              </ActionForm>
+              <ActionForm action={demoAction}>
+                <input type="hidden" name="role" value="MANAGER" />
+                <SubmitButton variant="secondary" pendingText="Opening…">
+                  Run the desk as Omar
+                </SubmitButton>
+              </ActionForm>
+            </div>
+          </section>
+        )}
         <ActionForm action={loginAction}>
           <input type="hidden" name="next" value={input.next} />
           <Field
             name="email"
-            label="Email address"
+            label="Email"
             type="email"
             required
             autoComplete="email"
@@ -38,34 +62,16 @@ export default async function Login({
             autoComplete="current-password"
             maxLength={128}
           />
-          <SubmitButton pendingText="Signing in…">Sign in →</SubmitButton>
+          <SubmitButton variant="secondary" pendingText="Signing in…">
+            Sign in with email
+          </SubmitButton>
         </ActionForm>
-        <p className="auth-switch">
-          New to the lab?{' '}
+        <p className="muted">
+          New here?{' '}
           <Link className="text-link" href="/signup">
-            Create an account
+            Create a borrower account
           </Link>
         </p>
-        {env.DEMO_MODE && (
-          <div className="demo-login">
-            <p className="eyebrow">Take a look around</p>
-            <ActionForm action={demoAction}>
-              <input type="hidden" name="role" value="BORROWER" />
-              <SubmitButton variant="secondary" pendingText="Opening the shelf…">
-                Explore as a borrower
-              </SubmitButton>
-            </ActionForm>
-            <ActionForm action={demoAction}>
-              <input type="hidden" name="role" value="MANAGER" />
-              <SubmitButton variant="secondary" pendingText="Opening the desk…">
-                Run the desk as a manager
-              </SubmitButton>
-            </ActionForm>
-            <p>
-              All accounts and lending activity are fictional demo data. Demo data resets daily.
-            </p>
-          </div>
-        )}
       </AuthLayout>
     </main>
   );

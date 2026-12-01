@@ -6,7 +6,7 @@ export function AccountMenu({ name, role }: { name: string; role: string }) {
   return (
     <Dropdown.Root>
       <Dropdown.Trigger className="account-button" aria-label={`Account menu for ${name}`}>
-        <span className="avatar">
+        <span className="avatar" data-cat={role === 'MANAGER' ? 'audio' : 'cameras'}>
           {name
             .split(' ')
             .map((n) => n[0])
@@ -14,7 +14,6 @@ export function AccountMenu({ name, role }: { name: string; role: string }) {
             .join('')}
         </span>
         <span className="account-name">{name.split(' ')[0]}</span>
-        <span aria-hidden="true">⌄</span>
       </Dropdown.Trigger>
       <Dropdown.Portal>
         <Dropdown.Content className="menu" align="end" sideOffset={10}>
@@ -23,7 +22,9 @@ export function AccountMenu({ name, role }: { name: string; role: string }) {
             <small>{role === 'MANAGER' ? 'Lab manager' : 'Borrower'}</small>
           </Dropdown.Label>
           <Dropdown.Item asChild>
-            <Link href="/me">My loans</Link>
+            <Link href={role === 'MANAGER' ? '/desk' : '/me'}>
+              {role === 'MANAGER' ? 'Today at the desk' : 'My bookings'}
+            </Link>
           </Dropdown.Item>
           <Dropdown.Separator className="menu-separator" />
           <form action={logoutAction}>

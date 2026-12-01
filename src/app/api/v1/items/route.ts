@@ -6,17 +6,15 @@ export const dynamic = 'force-dynamic';
 export async function GET(request: Request) {
   try {
     const raw = Object.fromEntries(new URL(request.url).searchParams);
-    const query = itemFiltersSchema
-      .strict()
-      .parse({
-        ...raw,
-        startsAt:
-          raw.startsAt === undefined
-            ? undefined
-            : z.iso.datetime({ offset: true }).parse(raw.startsAt),
-        endsAt:
-          raw.endsAt === undefined ? undefined : z.iso.datetime({ offset: true }).parse(raw.endsAt),
-      });
+    const query = itemFiltersSchema.strict().parse({
+      ...raw,
+      startsAt:
+        raw.startsAt === undefined
+          ? undefined
+          : z.iso.datetime({ offset: true }).parse(raw.startsAt),
+      endsAt:
+        raw.endsAt === undefined ? undefined : z.iso.datetime({ offset: true }).parse(raw.endsAt),
+    });
     const rows = await items.list(null, query);
     return Response.json(
       {

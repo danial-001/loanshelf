@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { scannedTag } from '@/domain/qr';
+import { scannedTarget } from '@/domain/qr';
 import { Icon } from './icons';
 type Detector = { detect(video: HTMLVideoElement): Promise<{ rawValue: string }[]> };
 type DetectorConstructor = {
@@ -29,13 +29,15 @@ export function Scanner({ appUrl }: { appUrl: string }) {
   }, []);
   useEffect(() => () => stop(), [stop]);
   function found(value: string) {
-    const tag = scannedTag(value, appUrl);
-    if (!tag) {
-      setMessage('That QR code isn’t a LoanShelf label. Try the asset tag instead.');
+    const target = scannedTarget(value, appUrl);
+    if (!target) {
+      setMessage(
+        'That QR code isn’t a LoanShelf label or pass. Type the tag or pass code instead.',
+      );
       return;
     }
     stop();
-    router.push(`/desk?tag=${encodeURIComponent(tag)}`);
+    router.push(target.code ? `/desk?code=${target.code}` : `/desk?tag=${target.tag}`);
   }
   async function start() {
     setMessage('');
@@ -95,11 +97,8 @@ export function Scanner({ appUrl }: { appUrl: string }) {
           onClick={() => (scanning ? stop() : void start())}
         >
           <Icon name="scan" />
-          {scanning ? 'Stop camera' : 'Scan a QR label'}
+          {scanning ? 'Stop camera' : 'Use camera'}
         </button>
-        <span className="muted" style={{ fontSize: 11 }}>
-          Or use the asset tag
-        </span>
       </div>
       <video
         className="camera-preview"

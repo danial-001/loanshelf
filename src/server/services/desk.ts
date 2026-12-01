@@ -86,6 +86,7 @@ export function deskServices(context: ServiceContext = {}) {
         overdue,
         maintenance,
         agenda,
+        now,
         stats: {
           outNow,
           pickupsToday: agenda.filter((r) => r.kind === 'Pickup').length,

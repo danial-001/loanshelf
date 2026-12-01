@@ -1,145 +1,315 @@
 import Link from 'next/link';
+import { cookies } from 'next/headers';
 import { z } from 'zod';
+import { catalogue, categoryRank } from '@/server/services/catalogue';
 import { items } from '@/server/services/items';
+import { bookings } from '@/server/services/bookings';
+import { getCurrentUser } from '@/server/auth/current-user';
 import { env } from '@/lib/env';
-import { labLocalToUtc } from '@/lib/time';
-import { ItemCard } from '@/components/item-card';
-import { Empty } from '@/components/empty';
-import { DateFilter } from '@/components/date-filter';
+import { KIT_COOKIE, parseKit } from '@/lib/kit';
+import { formatDuration, formatShort, labLocalToUtc, localInput } from '@/lib/time';
+import { toggleKitAction } from '@/app/actions';
+import { Spot } from '@/components/spot';
+import { DateRange } from '@/components/date-range';
+import { KitTray } from '@/components/kit-tray';
+import { Tour } from '@/components/tour';
 import { Icon } from '@/components/icons';
-export default async function Catalogue({
+
+const query = z.object({
+  search: z.string().max(120).default(''),
+  category: z.string().max(80).default(''),
+  from: z.string().max(30).default(''),
+  to: z.string().max(30).default(''),
+  free: z.enum(['1', '']).default(''),
+  notice: z.string().max(40).optional(),
+});
+
+export default async function Browse({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const raw = await searchParams;
-  const query = z
-    .object({
-      search: z.string().max(120).default(''),
-      category: z.string().max(80).default(''),
-      from: z.string().max(30).default(''),
-      to: z.string().max(30).default(''),
-    })
-    .safeParse(raw);
-  const filters = query.success ? query.data : { search: '', category: '', from: '', to: '' };
-  let validation = query.success ? '' : 'Check your filters and try again.';
-  let dates: { startsAt?: Date; endsAt?: Date } = {};
-  if (filters.from || filters.to) {
+  const parsed = query.safeParse(await searchParams);
+  const q = parsed.success ? parsed.data : query.parse({});
+  const user = await getCurrentUser();
+  const tz = env.LAB_TIMEZONE;
+  let window = catalogue.defaultWindow();
+  let custom = false,
+    dateError = '';
+  if (q.from && q.to) {
     try {
-      const startsAt = labLocalToUtc(filters.from, env.LAB_TIMEZONE),
-        endsAt = labLocalToUtc(filters.to, env.LAB_TIMEZONE);
+      const startsAt = labLocalToUtc(q.from, tz),
+        endsAt = labLocalToUtc(q.to, tz);
       if (+endsAt <= +startsAt) throw new Error();
-      dates = { startsAt, endsAt };
+      window = { startsAt, endsAt };
+      custom = true;
     } catch {
-      validation = 'Choose a pickup and a later return time.';
+      dateError = 'Those dates don’t work. Showing the coming weekend instead.';
     }
   }
-  const [catalogue, options] = await Promise.all([
-    items.list(null, { search: filters.search, category: filters.category, ...dates }),
-    items.options(null),
+  const [{ cards, totals }, options, next] = await Promise.all([
+    catalogue.listModels(user, {
+      search: q.search,
+      category: q.category,
+      ...window,
+      onlyFree: q.free === '1',
+    }),
+    items.options(user),
+    user?.role === 'BORROWER' ? bookings.nextPickup(user) : Promise.resolve(null),
   ]);
-  function href(category: string, clearDates = false) {
-    const params = new URLSearchParams();
-    if (filters.search) params.set('search', filters.search);
-    if (category) params.set('category', category);
-    if (!clearDates && filters.from) params.set('from', filters.from);
-    if (!clearDates && filters.to) params.set('to', filters.to);
-    return params.size ? `/?${params}` : '/';
-  }
+  const kitIds = user?.role === 'MANAGER' ? [] : parseKit((await cookies()).get(KIT_COOKIE)?.value);
+  const kitCards = (await catalogue.listModels(user, { ...window })).cards.filter((c) =>
+    kitIds.includes(c.id),
+  );
+  const from = localInput(window.startsAt, tz),
+    to = localInput(window.endsAt, tz);
+  const rangeLabel = `${formatShort(window.startsAt, tz)} → ${formatShort(window.endsAt, tz)}`;
+  const shortRange = `${formatShort(window.startsAt, tz).split(',')[0]} → ${formatShort(window.endsAt, tz).split(',')[0]}`;
+  const href = (patch: Record<string, string>) => {
+    const p = new URLSearchParams();
+    const merged = {
+      search: q.search,
+      category: q.category,
+      from: custom ? from : '',
+      to: custom ? to : '',
+      free: q.free,
+      ...patch,
+    };
+    for (const [k, v] of Object.entries(merged)) if (v) p.set(k, v);
+    return p.size ? `/?${p}` : '/';
+  };
+  const days = Math.round((+window.endsAt - +window.startsAt) / 86400000);
+  const manager = user?.role === 'MANAGER';
+  const nextUnit = next?.reservations[0];
   return (
-    <main id="main-content">
-      <section className="hero">
-        <div>
-          <p className="eyebrow">Media &amp; Imaging Lab / The catalogue</p>
-          <h1>
-            Equipment for
-            <br />
-            your next idea.
-          </h1>
-          <p className="hero-description">
-            A shared shelf for curious minds. Find your tools, book a window, and make something.
-          </p>
-        </div>
-        <div className="hero-aside" aria-label="How borrowing works">
-          <p>
-            <span>01</span> Reserve your window
-          </p>
-          <p>
-            <span>02</span> Collect at the desk
-          </p>
-          <p>
-            <span>03</span> Return with care
-          </p>
-        </div>
-      </section>
-      {raw.notice === 'manager-only' && (
-        <p className="feedback error" role="status">
-          The desk is available to lab managers. Your loans are on the My loans page.
-        </p>
-      )}
-      <section className="catalogue-toolbar" aria-label="Catalogue filters">
-        <form id="catalogue-filters" action="/" className="filter-row">
-          <label className="search-box">
-            <Icon name="search" />
-            <span className="sr-only">Search equipment</span>
-            <input
-              name="search"
-              type="search"
-              defaultValue={filters.search}
-              placeholder="Search by name, brand or asset tag…"
-              maxLength={120}
+    <>
+      {next && nextUnit && (
+        <div className="wrap" style={{ paddingTop: 18 }}>
+          <Link className="next-pickup" href={`/bookings/${next.code}`}>
+            <Spot
+              cat={nextUnit.item.model.category.slug}
+              src={nextUnit.item.model.photoUrl}
+              size={52}
             />
-          </label>
-          <input type="hidden" name="category" value={filters.category} />
-          <button className="button primary" type="submit">
-            Search
-          </button>
-          <DateFilter
-            from={filters.from}
-            to={filters.to}
-            timeZone={env.LAB_TIMEZONE}
-            clearHref={href(filters.category, true)}
-          />
-        </form>
-        <nav className="category-pills" aria-label="Equipment categories">
-          <Link href={href('')} aria-current={!filters.category ? 'true' : undefined}>
-            All equipment
-          </Link>
-          {options.categories.map((category) => (
-            <Link
-              key={category.id}
-              href={href(category.slug)}
-              aria-current={filters.category === category.slug ? 'true' : undefined}
+            <span className="grow">
+              <span className="label-caps">Your next pickup</span>
+              <strong style={{ display: 'block' }}>
+                {next.reservations.map((r) => r.item.model.name).join(' + ')} ·{' '}
+                {formatShort(next.startsAt, tz)} at the Cage A counter
+              </strong>
+            </span>
+            <span
+              className="button small secondary"
+              style={{ background: 'var(--chip)', borderColor: 'transparent' }}
             >
-              {category.name}
-            </Link>
-          ))}
-        </nav>
-      </section>
-      {validation && (
-        <p className="feedback error" role="alert" style={{ marginBottom: 24 }}>
-          {validation}{' '}
-          <Link className="text-link" href="/">
-            Reset filters
+              Show pickup pass <Icon name="chevron" size={16} />
+            </span>
           </Link>
-        </p>
+        </div>
       )}
-      <div className="results-meta">
-        <p>
-          <strong>{catalogue.length}</strong> {catalogue.length === 1 ? 'item' : 'items'} on the
-          shelf{filters.from && filters.to && !validation ? ' · Free for your whole window' : ''}
-        </p>
-        <p>One physical item. One booking.</p>
-      </div>
-      <section className="catalogue-grid" aria-label="Equipment">
-        {catalogue.length ? (
-          catalogue.map((item) => <ItemCard item={item} key={item.id} />)
-        ) : (
-          <Empty title="Nothing on this shelf just yet." href="/" link="Clear the filters">
-            Try a different category, search term or borrowing window.
-          </Empty>
+      <main
+        id="main-content"
+        className="wrap stack"
+        style={{ ['--gap' as string]: '22px', paddingTop: 30, paddingBottom: 150 }}
+      >
+        {q.notice === 'manager-only' && (
+          <p className="feedback error" role="status">
+            The desk is for lab managers. Your bookings are under My bookings.
+          </p>
         )}
-      </section>
-    </main>
+        {dateError && (
+          <p className="feedback error" role="status">
+            {dateError}
+          </p>
+        )}
+        <div className="browse-head">
+          <div className="stack" style={{ ['--gap' as string]: '14px' }}>
+            <h1 className="display-xl">
+              {manager ? (
+                'Inventory'
+              ) : custom ? (
+                <>
+                  Gear free
+                  <br />
+                  for your dates
+                </>
+              ) : (
+                <>
+                  Gear free
+                  <br />
+                  this weekend
+                </>
+              )}
+            </h1>
+            <div className="row">
+              <DateRange from={from} to={to} label={rangeLabel} timeZone={tz} />
+              <span className="pill-note">
+                {formatDuration(+window.endsAt - +window.startsAt)} ·{' '}
+                {days <= 14 ? 'within the 14-day limit' : 'longer than the 14-day limit'}
+              </span>
+            </div>
+          </div>
+          <p className="muted" style={{ maxWidth: '34ch', textAlign: 'right' }}>
+            {cards.length} of {totals.models} models shown, {totals.units} units in the Media &amp;
+            Imaging Lab.
+          </p>
+        </div>
+
+        <div className="filters">
+          <nav className="row" aria-label="Category" style={{ ['--gap' as string]: '8px' }}>
+            <Link
+              className="chip"
+              href={href({ category: '' })}
+              aria-current={!q.category ? 'page' : undefined}
+            >
+              Everything
+            </Link>
+            {[...options.categories]
+              .sort((a, b) => categoryRank(a.slug) - categoryRank(b.slug))
+              .map((c) => (
+                <Link
+                  key={c.id}
+                  className="chip"
+                  data-cat={c.slug}
+                  href={href({ category: c.slug })}
+                  aria-current={q.category === c.slug ? 'page' : undefined}
+                >
+                  <span className="swatch" aria-hidden="true" />
+                  {c.name}
+                </Link>
+              ))}
+          </nav>
+          <Link
+            className="toggle-free"
+            href={href({ free: q.free === '1' ? '' : '1' })}
+            role="switch"
+            aria-checked={q.free === '1'}
+          >
+            <span
+              aria-hidden="true"
+              className="chip"
+              style={{
+                padding: '2px 8px',
+                background: q.free === '1' ? 'var(--signal)' : 'var(--surface)',
+                color: q.free === '1' ? 'var(--on-signal)' : 'var(--muted)',
+                borderColor: 'transparent',
+              }}
+            >
+              {q.free === '1' ? 'On' : 'Off'}
+            </span>
+            Only show what’s free
+          </Link>
+        </div>
+
+        {cards.length === 0 ? (
+          <div className="empty-state">
+            <h2>Nothing here is free for your dates</h2>
+            <p>
+              Try other dates, another category, or turn off “Only show what’s free” to see when
+              things free up.
+            </p>
+            <Link className="button secondary" href="/">
+              Reset filters
+            </Link>
+          </div>
+        ) : (
+          <ul className="model-grid" aria-label="Equipment">
+            {cards.map((c, index) => {
+              const inKit = kitIds.includes(c.id);
+              const free = c.freeUnits > 0;
+              const repair = c.inRepair === c.units;
+              const status = free
+                ? {
+                    cls: 'free',
+                    text:
+                      c.freeUnits === c.units
+                        ? `${c.freeUnits} of ${c.units} free`
+                        : `${c.freeUnits} of ${c.units} free`,
+                  }
+                : repair
+                  ? { cls: 'out', text: c.units === 1 ? 'Being repaired' : 'All being repaired' }
+                  : {
+                      cls: 'busy',
+                      text: c.nextFreeAt
+                        ? `Free from ${formatShort(c.nextFreeAt, tz).split(',')[0]}`
+                        : 'Booked',
+                    };
+              return (
+                <li key={c.id} className={`model-card ${inKit ? 'in-kit' : ''}`}>
+                  <Spot
+                    cat={c.category.slug}
+                    src={c.photoUrl}
+                    alt={c.name}
+                    className="square"
+                    priority={index < 4}
+                    dim={repair}
+                  >
+                    <span className="spot-badge">
+                      {c.units} {c.units === 1 ? 'unit' : 'units'}
+                    </span>
+                    {!manager && (
+                      <form action={toggleKitAction}>
+                        <input type="hidden" name="modelId" value={c.id} />
+                        <button
+                          type="submit"
+                          className="kit-button"
+                          aria-pressed={inKit}
+                          disabled={!free && !inKit}
+                          aria-label={
+                            inKit
+                              ? `Remove ${c.name} from your kit`
+                              : free
+                                ? `Add ${c.name} to your kit`
+                                : `${c.name} is not free for your dates`
+                          }
+                        >
+                          {inKit ? '✓ In kit' : free ? '+ Add' : 'Not free'}
+                        </button>
+                      </form>
+                    )}
+                  </Spot>
+                  <h3>
+                    <Link
+                      href={`/models/${c.slug}${custom ? `?${new URLSearchParams({ from, to })}` : ''}`}
+                    >
+                      {c.name}
+                    </Link>
+                  </h3>
+                  <div className="card-meta">
+                    <span className={`status ${status.cls}`}>{status.text}</span>
+                    <span>{c.spec}</span>
+                  </div>
+                  <div
+                    className="strip"
+                    aria-label={c.days.map((d) => `${d.label} ${d.status}`).join(', ')}
+                  >
+                    {c.days.map((d) => (
+                      <span key={d.label} className={d.status}>
+                        {d.label}
+                      </span>
+                    ))}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </main>
+      {!manager && (
+        <KitTray
+          items={kitCards.map((c) => ({
+            id: c.id,
+            name: c.name,
+            photoUrl: c.photoUrl,
+            cat: c.category.slug,
+          }))}
+          from={from}
+          to={to}
+          rangeLabel={shortRange}
+          signedIn={!!user}
+        />
+      )}
+      <Tour viewer={user ? { role: user.role, name: user.name } : null} />
+    </>
   );
 }

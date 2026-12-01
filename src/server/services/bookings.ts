@@ -279,6 +279,14 @@ export function bookingServices(context: ServiceContext = {}) {
       return rows.map((b) => ({ ...b, section: bookingSection(b, now) }));
     },
 
+    /** Bookings still holding equipment or a future window (the nav badge). */
+    async activeCount(actor: Actor) {
+      assertCan(actor, 'bookings.read');
+      return reader.booking.count({
+        where: { userId: actor.id, status: 'ACTIVE', endsAt: { gt: nowFor(context) } },
+      });
+    },
+
     /** The borrower's next booking that still has something to collect. */
     async nextPickup(actor: Actor) {
       assertCan(actor, 'bookings.read');

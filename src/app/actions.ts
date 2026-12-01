@@ -11,8 +11,17 @@ import { reservations } from '@/server/services/reservations';
 import { loans } from '@/server/services/loans';
 import { DomainError } from '@/domain/errors';
 import { env } from '@/lib/env';
-import { formatLab, labLocalToUtc } from '@/lib/time';
-import type { FormState } from '@/lib/form-state';
+import { formatLab, formatShort, labLocalToUtc, localInput } from '@/lib/time';
+import type { FormState, KitFormState } from '@/lib/form-state';
+import { bookings } from '@/server/services/bookings';
+import {
+  KIT_COOKIE,
+  TOUR_COOKIE,
+  cookieBase,
+  parseKit,
+  parseTour,
+  type TourState,
+} from '@/lib/kit';
 const text = (form: FormData, key: string) =>
   z
     .string()
@@ -79,9 +88,7 @@ function localDate(form: FormData, key: string) {
   }
 }
 function refresh(tag?: string) {
-  revalidatePath('/');
-  revalidatePath('/me');
-  revalidatePath('/desk');
+  revalidatePath('/', 'layout');
   if (tag) revalidatePath(`/items/${tag}`);
 }
 async function save(
@@ -249,6 +256,162 @@ export async function itemAction(_previous: FormState, form: FormData): Promise<
       : await items.create(actor, input);
     refresh(item.assetTag);
     return { ok: true, message: 'Item saved.', redirectTo: `/items/${item.assetTag}` };
+  } catch (error) {
+    return failed(error, form);
+  }
+}
+
+// ---------------- kit, bookings and demo tour (v2) ----------------
+async function setTour(next: Partial<TourState>) {
+  const jar = await cookies();
+  const current = parseTour(jar.get(TOUR_COOKIE)?.value);
+  jar.set(TOUR_COOKIE, JSON.stringify({ ...current, ...next }), {
+    ...cookieBase,
+    maxAge: 86400 * 7,
+  });
+}
+/** Move the demo tour forward (never backwards). No-op outside demo mode. */
+async function advanceTour(step: TourState['step'], extra: Partial<TourState> = {}) {
+  if (!env.DEMO_MODE) return;
+  const current = parseTour((await cookies()).get(TOUR_COOKIE)?.value);
+  if (current.step < step) await setTour({ ...extra, step });
+}
+export async function toggleKitAction(form: FormData) {
+  const id = z.uuid().parse(form.get('modelId'));
+  const jar = await cookies();
+  const kit = parseKit(jar.get(KIT_COOKIE)?.value);
+  const next = kit.includes(id) ? kit.filter((k) => k !== id) : [...kit, id].slice(0, 5);
+  jar.set(KIT_COOKIE, next.join(','), { ...cookieBase, maxAge: 86400 * 7 });
+  revalidatePath('/', 'layout');
+}
+export async function clearKitAction() {
+  (await cookies()).delete(KIT_COOKIE);
+  revalidatePath('/', 'layout');
+}
+export async function bookKitAction(
+  _previous: KitFormState,
+  form: FormData,
+): Promise<KitFormState> {
+  const back = new URLSearchParams({ from: text(form, 'from'), to: text(form, 'to') });
+  const actor = await requireUser(`/?${back}`);
+  if (actor.role !== 'BORROWER')
+    return { ok: false, revision: Date.now(), message: 'Bookings are made by borrowers.' };
+  const jar = await cookies();
+  // "Book" on an item page books just that model; the tray books the whole kit.
+  const single = text(form, 'modelId');
+  const modelIds = single ? [z.uuid().parse(single)] : parseKit(jar.get(KIT_COOKIE)?.value);
+  try {
+    const kit = await bookings.createKit(actor, {
+      modelIds,
+      startsAt: localDate(form, 'from'),
+      endsAt: localDate(form, 'to'),
+    });
+    if (single)
+      jar.set(
+        KIT_COOKIE,
+        parseKit(jar.get(KIT_COOKIE)?.value)
+          .filter((k) => k !== single)
+          .join(','),
+        { ...cookieBase, maxAge: 86400 * 7 },
+      );
+    else jar.delete(KIT_COOKIE);
+    await advanceTour(2, { code: kit.code });
+    refresh();
+    return {
+      ok: true,
+      message: `Booked. Your pass is ${kit.code}.`,
+      redirectTo: `/bookings/${kit.code}?new=1`,
+    };
+  } catch (error) {
+    if (error instanceof DomainError && error.details) {
+      const n = error.details.nextWindow;
+      return {
+        ok: false,
+        revision: Date.now(),
+        message: error.message,
+        conflict: {
+          modelName: error.details.modelName,
+          alternatives: error.details.alternatives,
+          nextWindow: n
+            ? {
+                from: localInput(n.startsAt, env.LAB_TIMEZONE),
+                to: localInput(n.endsAt, env.LAB_TIMEZONE),
+                label: `${formatShort(n.startsAt, env.LAB_TIMEZONE)} → ${formatShort(n.endsAt, env.LAB_TIMEZONE)}`,
+              }
+            : null,
+        },
+      };
+    }
+    return failed(error, form);
+  }
+}
+export async function cancelBookingAction(
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const actor = await requireUser('/me');
+  return save(
+    form,
+    () => bookings.cancel(actor, text(form, 'code')),
+    'Booking cancelled. The gear is back on the shelf.',
+  );
+}
+export async function tourAction(form: FormData) {
+  const intent = z.enum(['hide', 'show', 'restart']).parse(form.get('intent'));
+  if (intent === 'restart') await setTour({ step: 1, off: false, code: undefined, tag: undefined });
+  else await setTour({ off: intent === 'hide' });
+  revalidatePath('/', 'layout');
+}
+/** Demo only: sign in as the other seeded person, used by the tour's switch link. */
+export async function switchRoleAction(form: FormData) {
+  if (!env.DEMO_MODE) redirect('/');
+  const role = z.enum(['BORROWER', 'MANAGER']).parse(form.get('role'));
+  const next = text(form, 'next');
+  const session = await users.demo(null, role);
+  (await cookies()).set(SESSION_COOKIE, session.token, {
+    ...cookieOptions,
+    expires: session.expiresAt,
+  });
+  revalidatePath('/', 'layout');
+  redirect(safeNext(next || (role === 'MANAGER' ? '/desk' : '/')));
+}
+/** Hand over every remaining unit of a booking (one condition grade each). */
+export async function handoverAction(_previous: FormState, form: FormData): Promise<FormState> {
+  const actor = await requireManager();
+  const reservationId = text(form, 'reservationId');
+  try {
+    await loans.checkOut(actor, {
+      reservationId,
+      dueAt: new Date(text(form, 'dueAt')),
+      condition: { grade: text(form, 'grade'), notes: text(form, 'notes') },
+    });
+    await advanceTour(3, { tag: text(form, 'tag') || undefined });
+    refresh(text(form, 'tag'));
+    return { ok: true, message: `${text(form, 'tag')} handed over.`, revision: Date.now() };
+  } catch (error) {
+    return failed(error, form);
+  }
+}
+/** Check a unit back in; a Damaged grade sends it for repair. */
+export async function checkInAction(_previous: FormState, form: FormData): Promise<FormState> {
+  const actor = await requireManager();
+  try {
+    await loans.return(actor, {
+      loanId: text(form, 'loanId'),
+      grade: text(form, 'grade'),
+      notes: text(form, 'notes'),
+      photoFile: photo(form),
+    });
+    await advanceTour(4, { tag: text(form, 'tag') || undefined });
+    refresh(text(form, 'tag'));
+    return {
+      ok: true,
+      message:
+        text(form, 'grade') === 'DAMAGED'
+          ? `${text(form, 'tag')} checked in and sent for repair.`
+          : `${text(form, 'tag')} checked in.`,
+      revision: Date.now(),
+    };
   } catch (error) {
     return failed(error, form);
   }

@@ -131,12 +131,24 @@ export function SubmitButton({
     </button>
   );
 }
-export function ConditionFields() {
+const gradeHints: Record<string, string> = {
+  EXCELLENT: 'like new',
+  GOOD: 'light wear',
+  FAIR: 'works, marked',
+  DAMAGED: 'needs repair',
+};
+export function ConditionFields({
+  legend = 'Condition grade',
+  notes = true,
+}: {
+  legend?: string;
+  notes?: boolean;
+}) {
   const { state, id } = useContext(FormContext);
   return (
     <>
       <fieldset className="condition-fields">
-        <legend>Condition grade</legend>
+        <legend>{legend}</legend>
         <RadioGroup.Root
           className="grade-grid"
           name="grade"
@@ -154,17 +166,19 @@ export function ConditionFields() {
                 <RadioGroup.Indicator />
               </span>
               <span>{grade[0] + grade.slice(1).toLowerCase()}</span>
+              <small>{gradeHints[grade]}</small>
             </RadioGroup.Item>
           ))}
         </RadioGroup.Root>
       </fieldset>
-      <Field
-        name="notes"
-        label="Condition notes"
-        multiline
-        maxLength={2000}
-        placeholder="Check the body, accessories and any existing marks."
-      />
+      {notes && (
+        <Field
+          name="notes"
+          label="Notes (optional)"
+          maxLength={2000}
+          placeholder="Marks, missing parts, anything the next person should know"
+        />
+      )}
     </>
   );
 }

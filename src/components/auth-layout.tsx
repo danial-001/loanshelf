@@ -1,39 +1,32 @@
-import Image from 'next/image';
+import { Spot } from './spot';
+
+const gallery = [
+  ['cameras', 'canon-eos-5d-mk2', 'Canon EOS 5D Mark II'],
+  ['grip', 'gitzo-1541t', 'Gitzo tripod'],
+  ['audio', 'zoom-h1', 'Zoom H1 recorder'],
+  ['microscopy', 'olympus-ch2', 'Olympus microscope'],
+] as const;
+
 export function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="auth-layout">
-      <aside className="auth-gallery">
-        <div>
-          <p className="eyebrow" style={{ color: 'inherit' }}>
-            One lab. Many possibilities.
-          </p>
-          <h2>
-            A shelf full
-            <br />
-            of starting points.
-          </h2>
-        </div>
-        <div className="photo-collage">
-          {[
-            ['camera', 'Canon teaching camera'],
-            ['lens', 'Camera lens'],
-            ['audio', 'Zoom audio recorder'],
-            ['lighting', 'Studio softbox'],
-          ].map(([photo, name]) => (
-            <div key={photo}>
-              <Image
-                src={`/catalogue/${photo}.webp`}
-                alt={`${name} — representative demo photograph`}
-                fill
-                sizes="(max-width: 639px) 25vw, 25vw"
-              />
-            </div>
+      <aside className="auth-gallery" aria-label="Some of the gear you can book">
+        <p className="display-m">
+          Cameras, sound, light and microscopes for your lab, booked by the date.
+        </p>
+        <div className="grid">
+          {gallery.map(([cat, file, name]) => (
+            <Spot
+              key={file}
+              cat={cat}
+              src={`/catalogue/${file}.webp`}
+              alt={name}
+              className="square"
+            />
           ))}
         </div>
-        <p>
-          Borrow thoughtfully. Return with care.
-          <br />
-          The next great idea might need the same camera.
+        <p className="muted">
+          Pick dates, collect with a QR pass, and every handover is on the record.
         </p>
       </aside>
       <div className="auth-form-panel">{children}</div>
