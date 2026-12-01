@@ -27,6 +27,16 @@ export const serverEnvSchema = z
     const url = new URL(v.APP_URL);
     if (
       v.NODE_ENV === 'production' &&
+      !['localhost', '127.0.0.1'].includes(url.hostname) &&
+      !v.BLOB_READ_WRITE_TOKEN
+    )
+      ctx.addIssue({
+        code: 'custom',
+        path: ['BLOB_READ_WRITE_TOKEN'],
+        message: 'Hosted production requires Blob storage',
+      });
+    if (
+      v.NODE_ENV === 'production' &&
       url.protocol !== 'https:' &&
       !['localhost', '127.0.0.1'].includes(url.hostname)
     )

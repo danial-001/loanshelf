@@ -5,6 +5,9 @@ import { assertCan, type Actor } from '@/server/auth/policy';
 import { catalogueStatus } from '@/domain/booking';
 import { DomainError } from '@/domain/errors';
 import { idSchema, itemFiltersSchema, itemSchema, tagSchema } from '@/lib/schemas';
+import { uploadPhoto, photoFileSchema } from './photos';
+import { availabilityDays } from '@/lib/time';
+import { env } from '@/lib/env';
 import { event, lockItem, mutation, nowFor, type ServiceContext } from './context';
 export function itemServices(context: ServiceContext = {}) {
   const reader = context.tx ?? db;
@@ -69,11 +72,14 @@ export function itemServices(context: ServiceContext = {}) {
         where: { itemId: item.id, returnedAt: null },
         select: { dueAt: true },
       });
+      const suggestedStart = new Date(Math.ceil((+nowFor(context) + 3600000) / 60000) * 60000);
       return {
         ...item,
         bookings,
         openLoan: open,
         status: catalogueStatus(item.state, !!open, bookings, nowFor(context)),
+        availability: availabilityDays(bookings, nowFor(context), env.LAB_TIMEZONE),
+        formWindow: { startsAt: suggestedStart, endsAt: new Date(+suggestedStart + 4 * 3600000) },
       };
     },
     async options(actor: Actor) {
@@ -86,7 +92,16 @@ export function itemServices(context: ServiceContext = {}) {
     },
     async create(actor: Actor, input: unknown) {
       assertCan(actor, 'items.manage');
-      const data = itemSchema.parse(input);
+      const raw = z.record(z.string(), z.unknown()).parse(input);
+      const file = photoFileSchema.optional().parse(raw.photoFile);
+      const data = itemSchema.parse({
+        ...raw,
+        photoUrl: file ? '/uploads/pending.webp' : raw.photoUrl,
+      });
+      if (file) {
+        data.photoUrl = await uploadPhoto(actor, file);
+        data.photoCredit = 'Uploaded by the lab manager.';
+      }
       return mutation(context, actor, 'items.create', undefined, async (tx) => {
         const item = await tx.item.create({
           data: { ...data, createdAt: nowFor(context), updatedAt: nowFor(context) },
@@ -106,10 +121,16 @@ export function itemServices(context: ServiceContext = {}) {
     },
     async update(actor: Actor, input: unknown) {
       assertCan(actor, 'items.manage');
+      const raw = z.record(z.string(), z.unknown()).parse(input);
+      const file = photoFileSchema.optional().parse(raw.photoFile);
       const { id, ...data } = itemSchema
         .omit({ assetTag: true, currentCondition: true })
         .extend({ id: idSchema })
-        .parse(input);
+        .parse({ ...raw, photoUrl: file ? '/uploads/pending.webp' : raw.photoUrl });
+      if (file) {
+        data.photoUrl = await uploadPhoto(actor, file);
+        data.photoCredit = 'Uploaded by the lab manager.';
+      }
       return mutation(context, actor, 'items.update', id, async (tx) => {
         await lockItem(tx, id);
         const item = await tx.item.update({ where: { id }, data });

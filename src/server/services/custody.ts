@@ -35,6 +35,7 @@ export function custodyServices(context: ServiceContext = {}) {
           subject: display(row.subjectUser),
           grade: typeof data.grade === 'string' ? data.grade : null,
           notes: typeof data.notes === 'string' ? data.notes : null,
+          photoUrl: typeof data.photoUrl === 'string' ? data.photoUrl : null,
         };
       });
     },

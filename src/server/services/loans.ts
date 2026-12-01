@@ -5,6 +5,7 @@ import { DomainError } from '@/domain/errors';
 import { stateAfterReturn } from '@/domain/booking';
 import { conditionSchema, idSchema } from '@/lib/schemas';
 import { createBooking } from './reservations';
+import { uploadPhoto, photoFileSchema } from './photos';
 import { event, lockBorrower, lockItem, mutation, nowFor, type ServiceContext } from './context';
 const checkoutSchema = z
   .object({
@@ -125,7 +126,10 @@ export function loanServices(context: ServiceContext = {}) {
     },
     async return(actor: Actor, input: unknown) {
       assertCan(actor, 'loans.manage');
-      const { loanId, ...condition } = conditionSchema.extend({ loanId: idSchema }).parse(input);
+      const { loanId, photoFile, ...condition } = conditionSchema
+        .extend({ loanId: idSchema, photoFile: photoFileSchema.optional() })
+        .parse(input);
+      if (photoFile) condition.photoUrl = await uploadPhoto(actor, photoFile);
       return mutation(context, actor, 'loans.return', undefined, async (tx) => {
         const original = await tx.loan.findUniqueOrThrow({ where: { id: loanId } });
         await lockBorrower(tx, original.borrowerId);
@@ -180,7 +184,12 @@ export function loanServices(context: ServiceContext = {}) {
           {
             ...base,
             type: 'CONDITION_RECORDED',
-            data: { kind: 'RETURN', grade: condition.grade, notes: condition.notes },
+            data: {
+              kind: 'RETURN',
+              grade: condition.grade,
+              notes: condition.notes,
+              photoUrl: condition.photoUrl ?? null,
+            },
           },
           now,
         );

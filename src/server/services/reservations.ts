@@ -35,32 +35,50 @@ export function reservationServices(context: ServiceContext = {}) {
     async create(actor: Actor, input: unknown) {
       assertCan(actor, 'reservations.create');
       const data = reservationSchema.parse(input);
-      return mutation(context, actor, 'reservations.create', data.itemId, async (tx) => {
-        await lockBorrower(tx, actor.id);
-        await lockItem(tx, data.itemId);
-        const now = nowFor(context);
-        const booking = await createBooking(
-          tx,
-          actor.id,
-          data.itemId,
-          data.startsAt,
-          data.endsAt,
-          now,
-        );
-        await event(
-          tx,
-          {
+      try {
+        return await mutation(context, actor, 'reservations.create', data.itemId, async (tx) => {
+          await lockBorrower(tx, actor.id);
+          await lockItem(tx, data.itemId);
+          const now = nowFor(context);
+          const booking = await createBooking(
+            tx,
+            actor.id,
+            data.itemId,
+            data.startsAt,
+            data.endsAt,
+            now,
+          );
+          await event(
+            tx,
+            {
+              itemId: data.itemId,
+              actorId: actor.id,
+              subjectUserId: actor.id,
+              reservationId: booking.id,
+              type: 'RESERVED',
+              data: { startsAt: data.startsAt.toISOString(), endsAt: data.endsAt.toISOString() },
+            },
+            now,
+          );
+          return booking;
+        });
+      } catch (error) {
+        if (!(error instanceof DomainError) || error.code !== 'RESERVATION_CONFLICT' || context.tx)
+          throw error;
+        const occupied = await reader.reservation.findMany({
+          where: {
             itemId: data.itemId,
-            actorId: actor.id,
-            subjectUserId: actor.id,
-            reservationId: booking.id,
-            type: 'RESERVED',
-            data: { startsAt: data.startsAt.toISOString(), endsAt: data.endsAt.toISOString() },
+            status: { in: ['BOOKED', 'CHECKED_OUT'] },
+            endsAt: { gt: data.startsAt },
           },
-          now,
+          select: { startsAt: true, endsAt: true },
+        });
+        throw new DomainError(
+          'RESERVATION_CONFLICT',
+          undefined,
+          nextWindow(data.startsAt, +data.endsAt - +data.startsAt, occupied),
         );
-        return booking;
-      });
+      }
     },
     async cancel(actor: Actor, input: unknown) {
       assertCan(actor, 'reservations.read');
@@ -115,11 +133,22 @@ export function reservationServices(context: ServiceContext = {}) {
     },
     async listMine(actor: Actor) {
       assertCan(actor, 'loans.mine');
-      return reader.reservation.findMany({
+      const rows = await reader.reservation.findMany({
         where: { userId: actor.id },
         include: { item: { select: { assetTag: true, name: true, photoUrl: true } }, loan: true },
         orderBy: { startsAt: 'desc' },
       });
+      const now = +nowFor(context);
+      return rows.map((row) => ({
+        ...row,
+        section:
+          row.loan && !row.loan.returnedAt
+            ? ('Now' as const)
+            : row.status === 'BOOKED' && +row.endsAt > now
+              ? ('Upcoming' as const)
+              : ('Past' as const),
+        overdue: !!row.loan && !row.loan.returnedAt && +row.loan.dueAt < now,
+      }));
     },
     async nextFreeWindow(actor: Actor, input: unknown) {
       assertCan(actor, 'items.read');

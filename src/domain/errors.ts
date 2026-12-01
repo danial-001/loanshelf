@@ -29,6 +29,7 @@ export class DomainError extends Error {
   constructor(
     public readonly code: ErrorCode,
     message = messages[code],
+    public readonly suggestedWindow?: { startsAt: Date; endsAt: Date },
   ) {
     super(message);
     this.name = 'DomainError';

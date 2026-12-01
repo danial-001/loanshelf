@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { db } from '@/server/db/client';
 import { assertCan, type Actor } from '@/server/auth/policy';
 import { hashPassword, passwordSchema, verifyPassword } from '@/server/auth/password';
@@ -7,6 +7,7 @@ import { DomainError } from '@/domain/errors';
 import { DAY } from '@/domain/booking';
 import { env } from '@/lib/env';
 import { transaction, type ServiceContext, type Tx } from './context';
+import { logMutation } from '@/server/log';
 const userSelect = { id: true, name: true, role: true, isDemo: true } as const;
 const emailSchema = z
   .email()
@@ -26,9 +27,25 @@ async function newSession(tx: Tx, userId: string, now: Date) {
 }
 export function userServices(context: ServiceContext = {}) {
   const now = () => context.now?.() ?? new Date();
+  const audit = (
+    action: string,
+    started: number,
+    actorId?: string,
+    outcome: 'success' | 'failure' = 'success',
+  ) => {
+    if (!context.tx)
+      logMutation({
+        requestId: randomUUID(),
+        action,
+        actorId,
+        durationMs: Math.round(performance.now() - started),
+        outcome,
+      });
+  };
   return {
     async signup(actor: Actor, input: unknown) {
       assertCan(actor, 'auth');
+      const started = performance.now();
       const data = z
         .object({
           email: emailSchema,
@@ -50,10 +67,12 @@ export function userServices(context: ServiceContext = {}) {
           'INVALID_CREDENTIALS',
           'Unable to create this account. Try signing in.',
         );
+      audit('auth.signup', started, result.user.id);
       return result;
     },
     async login(actor: Actor, input: unknown) {
       assertCan(actor, 'auth');
+      const started = performance.now();
       const data = credentials.parse(input);
       const emailHash = tokenHash(data.email);
       const result = await transaction(context, async (tx) => {
@@ -80,14 +99,19 @@ export function userServices(context: ServiceContext = {}) {
         await tx.loginAttempt.deleteMany({ where: { emailHash } });
         return newSession(tx, user.id, now());
       });
-      if ('failure' in result) throw new DomainError(result.failure);
+      if ('failure' in result) {
+        audit('auth.login', started, undefined, 'failure');
+        throw new DomainError(result.failure);
+      }
+      audit('auth.login', started, result.user.id);
       return result;
     },
     async demo(actor: Actor, input: unknown) {
       assertCan(actor, 'auth');
+      const started = performance.now();
       if (!env.DEMO_MODE) throw new DomainError('FORBIDDEN');
       const role = z.enum(['BORROWER', 'MANAGER']).parse(input);
-      return transaction(context, async (tx) => {
+      const result = await transaction(context, async (tx) => {
         const email =
           role === 'BORROWER' ? 'ayesha.borrower@demo.loanshelf' : 'omar.manager@demo.loanshelf';
         const user = await tx.user.findFirst({
@@ -97,34 +121,57 @@ export function userServices(context: ServiceContext = {}) {
         if (!user) throw new DomainError('NOT_FOUND', 'Demo accounts have not been seeded.');
         return newSession(tx, user.id, now());
       });
+      audit('auth.demo', started, result.user.id);
+      return result;
     },
     async validateSession(actor: Actor, input: unknown) {
       assertCan(actor, 'auth');
+      const started = performance.now();
       const parsed = tokenSchema.safeParse(input);
       if (!parsed.success) return null;
-      return transaction(context, async (tx) => {
+      const result = await transaction(context, async (tx) => {
         const session = await tx.session.findUnique({
           where: { tokenHash: tokenHash(parsed.data) },
           include: { user: { select: userSelect } },
         });
         if (!session || +session.expiresAt <= +now()) return null;
-        const refreshed = +now() - +session.lastSeenAt >= DAY;
-        const expiresAt = refreshed ? new Date(+now() + 30 * DAY) : session.expiresAt;
-        if (refreshed)
-          await tx.session.update({
-            where: { id: session.id },
-            data: { expiresAt, lastSeenAt: now() },
+        let refreshed = false;
+        let expiresAt = session.expiresAt;
+        if (+now() - +session.lastSeenAt >= DAY) {
+          const proposedExpiry = new Date(+now() + 30 * DAY);
+          const updated = await tx.session.updateMany({
+            where: {
+              id: session.id,
+              lastSeenAt: { lte: new Date(+now() - DAY) },
+              expiresAt: { gt: now() },
+            },
+            data: { expiresAt: proposedExpiry, lastSeenAt: now() },
           });
+          if (updated.count === 0) {
+            const latest = await tx.session.findUnique({
+              where: { id: session.id },
+              select: { expiresAt: true },
+            });
+            if (!latest || +latest.expiresAt <= +now()) return null;
+            return { user: session.user, expiresAt: latest.expiresAt, refreshed: false };
+          }
+          refreshed = true;
+          expiresAt = proposedExpiry;
+        }
         return { user: session.user, expiresAt, refreshed };
       });
+      if (result?.refreshed) audit('auth.session_refresh', started, result.user.id);
+      return result;
     },
     async logout(actor: Actor, input: unknown) {
       assertCan(actor, 'auth');
+      const started = performance.now();
       const parsed = tokenSchema.safeParse(input);
       if (!parsed.success) return;
-      await transaction(context, (tx) =>
+      const result = await transaction(context, (tx) =>
         tx.session.deleteMany({ where: { tokenHash: tokenHash(parsed.data) } }),
       );
+      if (result.count) audit('auth.logout', started, actor?.id);
     },
     async borrowers(actor: Actor) {
       assertCan(actor, 'users.list');
