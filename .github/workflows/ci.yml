@@ -10,11 +10,10 @@ env:
   DATABASE_URL: postgresql://loanshelf:loanshelf_ci@localhost:5432/loanshelf
   DIRECT_URL: postgresql://loanshelf:loanshelf_ci@localhost:5432/loanshelf
   TEST_DATABASE_URL: postgresql://loanshelf:loanshelf_ci@localhost:5432/loanshelf_test
-  CRON_SECRET: ci-only-cron-secret-0123456789abcdef
-  DEMO_MODE: 'true'
+  JWT_SECRET: ci-only-jwt-secret-0123456789abcdef0123456789
+  RESET_SECRET: ci-only-reset-secret-0123456789abcdef01234567
   LAB_TIMEZONE: Asia/Karachi
   APP_URL: http://localhost:3100
-  DEMO_PASSWORD: ci-only-demo-password
   NODE_OPTIONS: ''
 
 jobs:

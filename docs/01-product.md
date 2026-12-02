@@ -40,10 +40,9 @@ The primary workflow is **reserve → check out at the desk → return with a co
 | F11 | Maintenance                 | Manager  | Put an item into maintenance or bring it back. Items in maintenance cannot be reserved or checked out                                                                                    |
 | F12 | Manage items                | Manager  | Add and edit items, including photo, category, location and serial number                                                                                                                |
 | F13 | QR labels                   | Manager  | A printable A4 sheet of labels, each with a QR code, the asset tag and the item name                                                                                                     |
-| F14 | Accounts                    | Both     | Email and password sign-in, borrower sign-up, and one-click demo sign-in as a seeded borrower or manager                                                                                 |
-| F15 | Demo reset                  | —        | The public demo restores its seed data once a day. The UI says so                                                                                                                        |
+| F14 | Accounts                    | Both     | Email and password sign-up and sign-in (JWT in an HttpOnly cookie). The first account becomes the lab manager; managers change roles on the People page                                  |
+| F15 | Inventory reset             | —        | `POST /api/admin/reset` with a secret wipes accounts and bookings and reloads the equipment. Used by tests; never automatic                                                              |
 | F16 | Light and dark themes       | Both     | Follows the system setting, with a manual toggle                                                                                                                                         |
-| F17 | Demo tour                   | —        | In demo mode, a guide through the loop (book → hand over → take back → read the history) with a one-click switch between the seeded borrower and manager                                 |
 
 ## Business rules
 
@@ -71,9 +70,9 @@ The primary workflow is **reserve → check out at the desk → return with a co
 - Offline mode or a native mobile app.
 - Analytics dashboards.
 
-## Demo data
+## Starting data
 
-The seed includes one lab ("Media & Imaging Lab"), 6 categories, about 24 items with real photographs (each licensed for reuse, with credits in the repo), 2 managers, 6 borrowers, and a few weeks of past loans, so that timelines, overdue items and maintenance all have something to show. All people are fictional, and the README and the login page say so.
+The seed loads equipment only: 6 categories, 13 models and 35 units with real, licensed photographs (credits in the repo). No people, bookings or history are seeded; the first person to sign up runs the lab.
 
 ## Done means
 

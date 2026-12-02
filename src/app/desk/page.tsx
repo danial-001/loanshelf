@@ -13,7 +13,6 @@ import { ActionForm, ConditionFields, Field, SubmitButton } from '@/components/f
 import { PhotoField } from '@/components/photo-field';
 import { Scanner } from '@/components/scanner';
 import { Spot, KeyTag, GradeBadge } from '@/components/spot';
-import { Tour } from '@/components/tour';
 import { Icon } from '@/components/icons';
 
 export const metadata = { title: 'Today at the desk' };
@@ -466,7 +465,6 @@ export default async function Desk({
           )}
         </div>
       </main>
-      <Tour viewer={{ role: actor.role, name: actor.name }} side="right" />
     </>
   );
 }

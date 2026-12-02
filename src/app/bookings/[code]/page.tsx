@@ -9,7 +9,6 @@ import { formatShort } from '@/lib/time';
 import { cancelBookingAction } from '@/app/actions';
 import { ActionForm, SubmitButton } from '@/components/forms';
 import { Spot, GradeBadge } from '@/components/spot';
-import { Tour } from '@/components/tour';
 import { Icon } from '@/components/icons';
 
 export const metadata = { title: 'Booking' };
@@ -91,8 +90,8 @@ export default async function BookingPage({
             <h1 className="display-xl">{heading}</h1>
             {booking.section === 'Upcoming' && (
               <p style={{ color: 'var(--text-2)', maxWidth: '54ch' }}>
-                Show this pass at the Cage A counter with your student card. The lab manager scans
-                it, checks each item with you, and hands it over.
+                Show this pass at the lab counter with your student card. The lab manager scans it,
+                checks each item with you, and hands it over.
               </p>
             )}
             <ul
@@ -177,14 +176,11 @@ export default async function BookingPage({
                 </div>
               </dl>
               <hr />
-              <span style={{ fontSize: 13, opacity: 0.75 }}>
-                Media &amp; Imaging Lab · Cage A counter
-              </span>
+              <span style={{ fontSize: 13, opacity: 0.75 }}>Collect at the lab counter</span>
             </div>
           </section>
         </div>
       </main>
-      <Tour viewer={{ role: user.role, name: user.name }} />
     </>
   );
 }

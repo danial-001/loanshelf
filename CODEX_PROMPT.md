@@ -20,20 +20,20 @@ If any of these documents contradict each other, the order above decides, and yo
 
 ## 1. Fixed decisions (do not change)
 
-| Area | Decision |
-|---|---|
-| Framework | Next.js App Router, TypeScript strict, current stable versions |
-| Database | Postgres. Docker locally (`postgres:17`, host port 5433). Neon free tier in production (pooled `DATABASE_URL`, direct `DIRECT_URL` for migrations) |
-| ORM | Prisma, current stable. Prisma's config and driver-adapter setup changed in recent major versions, so read the current official docs before setting it up and record the version you used |
-| Booking invariants | Postgres exclusion constraint + generated `tstzrange` column, a partial unique index for open loans, and a trigger making `CustodyEvent` immutable. All in hand-written migration SQL (ADR 001, 002) |
-| Auth | Own DB-backed sessions, argon2id (`@node-rs/argon2`), roles BORROWER and MANAGER, demo sign-in buttons when `DEMO_MODE=true` (ADR 003) |
-| Layering | `app → server/services → domain`, with services as the only database writers (ADR 004) |
-| QR | `qrcode` for label SVGs. QRs encode `${APP_URL}/s/${assetTag}`. In-app scanner uses `BarcodeDetector`, falling back to a lazy-loaded `@zxing/browser`. Typed tag entry is always available (ADR 005) |
-| Photos | Licensed seed photos in `public/catalogue/` and manager uploads to Vercel Blob, behind a `PhotoStorage` interface (local disk in dev and tests) |
-| UI | Tailwind CSS mapped to the CSS variables in `docs/03-design.md`, Radix primitives for dialogs, popovers, radio groups and toasts, and `next/font` for Bricolage Grotesque, Geist and Geist Mono. Light and dark themes |
-| Validation | zod at every boundary. Env is parsed in `src/lib/env.ts` |
-| Tests | Vitest unit tests (no DB), Vitest integration tests (real Postgres), Playwright e2e |
-| Hosting | Vercel Hobby + Neon + Vercel Blob, and one daily Vercel Cron for the demo reset |
+| Area               | Decision                                                                                                                                                                                                               |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Framework          | Next.js App Router, TypeScript strict, current stable versions                                                                                                                                                         |
+| Database           | Postgres. Docker locally (`postgres:17`, host port 5433). Neon free tier in production (pooled `DATABASE_URL`, direct `DIRECT_URL` for migrations)                                                                     |
+| ORM                | Prisma, current stable. Prisma's config and driver-adapter setup changed in recent major versions, so read the current official docs before setting it up and record the version you used                              |
+| Booking invariants | Postgres exclusion constraint + generated `tstzrange` column, a partial unique index for open loans, and a trigger making `CustodyEvent` immutable. All in hand-written migration SQL (ADR 001, 002)                   |
+| Auth               | Own DB-backed sessions, argon2id (`@node-rs/argon2`), roles BORROWER and MANAGER, demo sign-in buttons when `DEMO_MODE=true` (ADR 003)                                                                                 |
+| Layering           | `app → server/services → domain`, with services as the only database writers (ADR 004)                                                                                                                                 |
+| QR                 | `qrcode` for label SVGs. QRs encode `${APP_URL}/s/${assetTag}`. In-app scanner uses `BarcodeDetector`, falling back to a lazy-loaded `@zxing/browser`. Typed tag entry is always available (ADR 005)                   |
+| Photos             | Licensed seed photos in `public/catalogue/` and manager uploads to Vercel Blob, behind a `PhotoStorage` interface (local disk in dev and tests)                                                                        |
+| UI                 | Tailwind CSS mapped to the CSS variables in `docs/03-design.md`, Radix primitives for dialogs, popovers, radio groups and toasts, and `next/font` for Bricolage Grotesque, Geist and Geist Mono. Light and dark themes |
+| Validation         | zod at every boundary. Env is parsed in `src/lib/env.ts`                                                                                                                                                               |
+| Tests              | Vitest unit tests (no DB), Vitest integration tests (real Postgres), Playwright e2e                                                                                                                                    |
+| Hosting            | Vercel Hobby + Neon + Vercel Blob, and one daily Vercel Cron for the demo reset                                                                                                                                        |
 
 ## 2. Environment notes (this Windows PC)
 
@@ -180,6 +180,7 @@ Claude will read this log (and your session history) afterwards to review the bu
 
 ```markdown
 ## Phase N — <name> — <date>
+
 - Done: <what was built>
 - Commits: <short SHAs + messages>
 - Tests: <suites run, counts, pass/fail>
@@ -192,6 +193,7 @@ End with:
 
 ```markdown
 ## Handover
+
 - Repo: <url>, CI: <status + run url>
 - How to run locally: <exact commands>
 - Known limitations and unfinished items: <honest list>

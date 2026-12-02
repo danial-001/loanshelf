@@ -4,7 +4,6 @@ import { bookings } from '@/server/services/bookings';
 import { formatShort } from '@/lib/time';
 import { env } from '@/lib/env';
 import { Spot } from '@/components/spot';
-import { Tour } from '@/components/tour';
 import { Icon } from '@/components/icons';
 
 export const metadata = { title: 'My bookings' };
@@ -34,7 +33,7 @@ export default async function MyBookings() {
         <div className="stack" style={{ ['--gap' as string]: '8px' }}>
           <h1 className="display-xl">My bookings</h1>
           <p className="muted">
-            Show a pass at the Cage A counter to collect. Times are {tz.replace('_', ' ')} time.
+            Show a pass at the lab counter to collect. Times are {tz.replace('_', ' ')} time.
           </p>
         </div>
         {sections.map((s) => {
@@ -99,7 +98,6 @@ export default async function MyBookings() {
           );
         })}
       </main>
-      <Tour viewer={{ role: actor.role, name: actor.name }} />
     </>
   );
 }

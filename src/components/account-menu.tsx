@@ -28,7 +28,7 @@ export function AccountMenu({ name, role }: { name: string; role: string }) {
           </Dropdown.Item>
           <Dropdown.Separator className="menu-separator" />
           <form action={logoutAction}>
-            <Dropdown.Item asChild>
+            <Dropdown.Item asChild onSelect={(event) => event.preventDefault()}>
               <button type="submit">Sign out</button>
             </Dropdown.Item>
           </form>

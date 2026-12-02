@@ -1,6 +1,6 @@
 # ADR 003: Own database-backed sessions
 
-Date: 2026-12-01 · Status: Accepted
+Date: 2026-12-01 · Status: Superseded by [ADR 010](010-jwt-auth-and-real-accounts.md)
 
 ## Context
 

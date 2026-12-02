@@ -18,7 +18,7 @@ flowchart LR
     RSC[Server Components\nread pages]
     SA[Server Actions\nmutations]
     RH[Route Handlers\n/api/health, /api/v1, /api/cron]
-    MW[Auth guard\nsession lookup]
+    MW[Auth guard\nJWT verify + user lookup]
     SVC[Services\nrules + transactions]
     DOM[Domain\npure functions]
     STO[Storage adapter]
@@ -44,7 +44,7 @@ src/
   app/                     routes only: pages, layouts, route handlers, server actions files
   components/              UI components (no data access)
   server/
-    auth/                  password hashing, sessions, current-user guard, policies
+    auth/                  password hashing, JWT cookie, current-user guard, policies
     services/              reservations, loans, items, custody, desk, users (all writes live here)
     db/                    Prisma client singleton, error mapping (SQLSTATE → DomainError)
     storage/               PhotoStorage interface: VercelBlobStorage, LocalDiskStorage (dev/test)
@@ -65,23 +65,22 @@ e2e/                       Playwright journeys
 
 ## Components
 
-| Component      | Responsibility                                                                                                                                                         | Technology                                                              |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Pages          | Catalogue, item, my loans, desk, labels, auth                                                                                                                          | Next.js App Router, React Server Components, Tailwind, Radix primitives |
-| Server Actions | Validate input (zod), resolve the actor, call one service, map errors to form state, revalidate paths                                                                  | Next.js Server Actions                                                  |
-| Route Handlers | `GET /api/health` (DB ping), `GET /api/v1/items`, `GET /api/v1/items/{tag}` (public read API with documented JSON), `POST /api/cron/reset-demo` (bearer `CRON_SECRET`) | Next.js Route Handlers                                                  |
-| Services       | Business rules, authorization checks, transactions, custody events                                                                                                     | TypeScript + Prisma                                                     |
-| Domain         | Interval maths, status derivation, policy limits                                                                                                                       | Pure TypeScript                                                         |
-| Auth           | Passwords, DB-backed sessions, role policies                                                                                                                           | `@node-rs/argon2`, Web Crypto                                           |
-| QR             | Generate label SVGs; scan in browser                                                                                                                                   | `qrcode`; `BarcodeDetector` with lazy-loaded `@zxing/browser` fallback  |
-| Storage        | Upload and serve item and condition photos                                                                                                                             | Vercel Blob (prod), local disk (dev/test) behind one interface          |
-| Database       | Data, constraints, triggers                                                                                                                                            | Postgres 16+ (Neon in prod, Docker locally)                             |
+| Component      | Responsibility                                                                                                                                                      | Technology                                                              |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Pages          | Catalogue, item, my loans, desk, labels, auth                                                                                                                       | Next.js App Router, React Server Components, Tailwind, Radix primitives |
+| Server Actions | Validate input (zod), resolve the actor, call one service, map errors to form state, revalidate paths                                                               | Next.js Server Actions                                                  |
+| Route Handlers | `GET /api/health` (DB ping), `GET /api/v1/items`, `GET /api/v1/items/{tag}` (public read API with documented JSON), `POST /api/admin/reset` (bearer `RESET_SECRET`) | Next.js Route Handlers                                                  |
+| Services       | Business rules, authorization checks, transactions, custody events                                                                                                  | TypeScript + Prisma                                                     |
+| Domain         | Interval maths, status derivation, policy limits                                                                                                                    | Pure TypeScript                                                         |
+| Auth           | Passwords, HS256 JWT cookie, role policies                                                                                                                          | `@node-rs/argon2`, `jose`                                               |
+| QR             | Generate label SVGs; scan in browser                                                                                                                                | `qrcode`; `BarcodeDetector` with lazy-loaded `@zxing/browser` fallback  |
+| Storage        | Upload and serve item and condition photos                                                                                                                          | Vercel Blob (prod), local disk (dev/test) behind one interface          |
+| Database       | Data, constraints, triggers                                                                                                                                         | Postgres 16+ (Neon in prod, Docker locally)                             |
 
 ## Data model
 
 ```mermaid
 erDiagram
-  User ||--o{ Session : has
   User ||--o{ Reservation : books
   User ||--o{ Loan : borrows
   Category ||--o{ Model : groups
@@ -99,8 +98,7 @@ erDiagram
 
 | Entity            | Key fields                                                                                                                                                                  | Notes                                                                                                                                                              |
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `User`            | `id`, `email` (unique, lower-cased), `name`, `passwordHash`, `role` (BORROWER, MANAGER), `isDemo`                                                                           |                                                                                                                                                                    |
-| `Session`         | `id`, `tokenHash` (unique), `userId`, `expiresAt`, `lastSeenAt`                                                                                                             | Only the SHA-256 of the cookie token is stored                                                                                                                     |
+| `User`            | `id`, `email` (unique, lower-cased), `name`, `passwordHash`, `role` (BORROWER, MANAGER), `isSystem` (the non-login inventory account)                                       |                                                                                                                                                                    |
 | `Category`        | `id`, `name`, `slug` (unique)                                                                                                                                               |                                                                                                                                                                    |
 | `Location`        | `id`, `name` (e.g. "Cage A, shelf 2")                                                                                                                                       |                                                                                                                                                                    |
 | `Model`           | `id`, `slug`, `name`, `brand`, `modelName`, `categoryId`, `description`, `specs` (JSON), `inTheBag`, `photoUrl`, `photoCredit`                                              | The catalogue entry people browse and book (ADR 008)                                                                                                               |
@@ -150,14 +148,14 @@ Prisma cannot express I1, I2 (partial), I4 or the generated `period` column in `
 2. `loans.return(actor, {loanId, grade, notes, photo?})` runs in one transaction. It sets `returnedAt`, sets the reservation to COMPLETED with `endsAt = min(endsAt, now)` (which frees the rest of the window), writes the RETURN condition report, sets `Item.currentCondition`, and, if the grade is DAMAGED, sets `state = MAINTENANCE` and writes MAINTENANCE_STARTED. Custody events are written for each change.
 3. Photo upload happens before the transaction. A failed upload leaves no partial data. An orphaned blob is acceptable and documented.
 
-### Demo reset
+### Inventory reset
 
-Vercel Cron calls `POST /api/cron/reset-demo` once a day with `Authorization: Bearer $CRON_SECRET`. The route truncates and reseeds in one transaction. It is disabled unless `DEMO_MODE=true`.
+`POST /api/admin/reset` with `Authorization: Bearer $RESET_SECRET` wipes accounts and bookings and reloads the equipment in one transaction. Without `RESET_SECRET` the route returns 404. There is no cron.
 
 ## Security
 
 - **Passwords:** argon2id, at least 10 characters, checked against a short list of common passwords. Errors are generic ("email or password is incorrect").
-- **Sessions:** a 32-byte random token in an `HttpOnly; Secure; SameSite=Lax; Path=/` cookie. The database stores only its SHA-256. Sessions expire after 30 days, sliding (refreshed at most once a day). Logout deletes the row.
+- **Sign-in tokens:** an HS256 JWT (`sub`, `role`, issuer and audience pinned, 7 days) in an `HttpOnly; Secure; SameSite=Lax; Path=/` cookie. Each request reloads the user from the database, so role changes and deleted accounts apply at once. Sign-out deletes the cookie. See [ADR 010](adr/010-jwt-auth-and-real-accounts.md).
 - **Authorization:** every service function receives `actor` and calls a policy. Pages also redirect, but the service check is the authority. A borrower sees only their own reservations, loans and names.
 - **CSRF:** Server Actions carry Next.js's origin check. The only mutating route handler (cron) needs a bearer secret.
 - **Input:** zod at every boundary, with length limits on all strings. Uploads are limited to 5 MB and to JPEG, PNG or WebP, checked by magic bytes and not just the extension.
@@ -176,7 +174,7 @@ Vercel Cron calls `POST /api/cron/reset-demo` once a day with `Authorization: Be
 | Unknown QR or asset tag                      | "No item with tag LS-9999" with the search field kept                                                   |
 | Photo upload fails                           | The form shows the error and nothing is written                                                         |
 | Overdue loan blocks the next pickup          | The desk shows both loans and offers "contact borrower" text (no messaging in v1)                       |
-| Session expired mid-form                     | The app redirects to login with `?next=` and the form must be submitted again                           |
+| Sign-in expired mid-form                     | The app redirects to login with `?next=` and the form must be submitted again                           |
 
 ## Observability
 
@@ -193,7 +191,7 @@ Vercel Cron calls `POST /api/cron/reset-demo` once a day with `Authorization: Be
 | Photos                                    | Vercel Blob (free tier)        | Seed photos ship in `public/catalogue/` and uploads go to Blob                                                                                |
 | Local                                     | Docker Compose (`postgres:17`) | `npm run db:up`, then `db:migrate`, then `db:seed`                                                                                            |
 
-Environment variables: `DATABASE_URL`, `DIRECT_URL`, `SESSION_SECRET` (only if signing is used), `BLOB_READ_WRITE_TOKEN`, `CRON_SECRET`, `DEMO_MODE`, `LAB_TIMEZONE`, `APP_URL`. Details are in the README.
+Environment variables: `DATABASE_URL`, `DIRECT_URL`, `JWT_SECRET`, `RESET_SECRET` (optional), `BLOB_READ_WRITE_TOKEN`, `LAB_TIMEZONE`, `APP_URL`. Details are in `.env.example`.
 
 ## Decisions
 
@@ -201,8 +199,8 @@ See `docs/adr/`:
 
 - [001](adr/001-database-enforced-booking-invariants.md) Booking invariants are enforced by Postgres constraints, not application checks. **This is the project's headline decision.**
 - [002](adr/002-append-only-custody-ledger.md) Custody history is an append-only event table written in the same transaction as each change.
-- [003](adr/003-database-sessions.md) Own database-backed sessions instead of JWTs or a hosted auth provider.
+- [003](adr/003-database-sessions.md) Database sessions (superseded by [010](adr/010-jwt-auth-and-real-accounts.md): JWT sign-in, first account is manager, no demo people).
 - [004](adr/004-service-layer-with-server-actions.md) A service layer shared by Server Actions and Route Handlers.
 - [005](adr/005-qr-links-and-in-app-scanner.md) QR codes encode plain HTTPS links, and the in-app scanner is a progressive enhancement.
-- [006](adr/006-atomic-demo-reset.md) Atomic demo reset. [007](adr/007-photo-normalization-and-payload-budget.md) Photo normalisation and upload budget.
+- [006](adr/006-atomic-demo-reset.md) Atomic demo reset (superseded by 010). [007](adr/007-photo-normalization-and-payload-budget.md) Photo normalisation and upload budget.
 - [008](adr/008-models-units-and-kit-bookings.md) Models, units and all-or-nothing kit bookings with unit auto-assignment and retry.

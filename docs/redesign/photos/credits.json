@@ -1,88 +1,88 @@
 {
- "canon-eos-7d": {
-  "title": "File:Canon EOS 7D DSLR body front.jpg",
-  "source": "https://commons.wikimedia.org/wiki/File:Canon_EOS_7D_DSLR_body_front.jpg",
-  "license": "CC BY-SA 4.0",
-  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
-  "artist": "Lucasbosch"
- },
- "canon-eos-5d-mk2": {
-  "title": "File:Canon EOS 5D Mark II with 50mm 1.4 edit1.jpg",
-  "source": "https://commons.wikimedia.org/wiki/File:Canon_EOS_5D_Mark_II_with_50mm_1.4_edit1.jpg",
-  "license": "CC BY-SA 3.0",
-  "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
-  "artist": "Charles Lanteigne; edited by jjron (increased canvas size)"
- },
- "sony-a700": {
-  "title": "File:Sony-Alpha-A700-Front.jpg",
-  "source": "https://commons.wikimedia.org/wiki/File:Sony-Alpha-A700-Front.jpg",
-  "license": "Public domain",
-  "artist": "Evan-Amos"
- },
- "nikon-d200": {
-  "title": "File:Nikon-D200-and-Lens.jpg",
-  "source": "https://commons.wikimedia.org/wiki/File:Nikon-D200-and-Lens.jpg",
-  "license": "CC BY-SA 3.0",
-  "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
-  "artist": "Evan-Amos"
- },
- "canon-ef-100-macro": {
-  "title": "File:Canon EF 100mm f2.8L Macro IS USM front angled.jpg",
-  "source": "https://commons.wikimedia.org/wiki/File:Canon_EF_100mm_f2.8L_Macro_IS_USM_front_angled.jpg",
-  "license": "CC BY-SA 3.0",
-  "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
-  "artist": "Lucasbosch"
- },
- "zoom-h1": {
-  "title": "File:Zoom H1 Handy Recorder.jpg",
-  "source": "https://commons.wikimedia.org/wiki/File:Zoom_H1_Handy_Recorder.jpg",
-  "license": "CC BY 2.5",
-  "licenseUrl": "https://creativecommons.org/licenses/by/2.5",
-  "artist": "Marie-Lan Nguyen"
- },
- "blue-yeti": {
-  "title": "File:Yeti-USB-Microphone.jpg",
-  "source": "https://commons.wikimedia.org/wiki/File:Yeti-USB-Microphone.jpg",
-  "license": "Public domain",
-  "artist": "Evan-Amos"
- },
- "sony-mdr-cd580": {
-  "title": "File:Sony-MDR-CD580-Headphones.jpg",
-  "source": "https://commons.wikimedia.org/wiki/File:Sony-MDR-CD580-Headphones.jpg",
-  "license": "Public domain",
-  "artist": "Evan-Amos"
- },
- "sony-ecm-ms907": {
-  "title": "File:Sony-Microphone-ECM-MS907.jpg",
-  "source": "https://commons.wikimedia.org/wiki/File:Sony-Microphone-ECM-MS907.jpg",
-  "license": "Public domain",
-  "artist": "Evan-Amos"
- },
- "canon-speedlite-188a": {
-  "title": "File:Speedlite188a vorn.jpg",
-  "source": "https://commons.wikimedia.org/wiki/File:Speedlite188a_vorn.jpg",
-  "license": "CC BY-SA 3.0",
-  "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
-  "artist": "Frank Murmann"
- },
- "gitzo-1541t": {
-  "title": "File:Gitzo 1541T Traveler Carbon Fiber Tripod Front Angled Opened.jpg",
-  "source": "https://commons.wikimedia.org/wiki/File:Gitzo_1541T_Traveler_Carbon_Fiber_Tripod_Front_Angled_Opened.jpg",
-  "license": "CC BY-SA 4.0",
-  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
-  "artist": "Lucasbosch"
- },
- "joby-gorillapod": {
-  "title": "File:Gorillapod-with-camera.jpg",
-  "source": "https://commons.wikimedia.org/wiki/File:Gorillapod-with-camera.jpg",
-  "license": "Public domain",
-  "artist": "Evan-Amos"
- },
- "olympus-ch2": {
-  "title": "File:Olympus CH2 microscope 1.jpg",
-  "source": "https://commons.wikimedia.org/wiki/File:Olympus_CH2_microscope_1.jpg",
-  "license": "CC BY-SA 3.0",
-  "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
-  "artist": "Amada44"
- }
+  "canon-eos-7d": {
+    "title": "File:Canon EOS 7D DSLR body front.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Canon_EOS_7D_DSLR_body_front.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "artist": "Lucasbosch"
+  },
+  "canon-eos-5d-mk2": {
+    "title": "File:Canon EOS 5D Mark II with 50mm 1.4 edit1.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Canon_EOS_5D_Mark_II_with_50mm_1.4_edit1.jpg",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "artist": "Charles Lanteigne; edited by jjron (increased canvas size)"
+  },
+  "sony-a700": {
+    "title": "File:Sony-Alpha-A700-Front.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Sony-Alpha-A700-Front.jpg",
+    "license": "Public domain",
+    "artist": "Evan-Amos"
+  },
+  "nikon-d200": {
+    "title": "File:Nikon-D200-and-Lens.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Nikon-D200-and-Lens.jpg",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "artist": "Evan-Amos"
+  },
+  "canon-ef-100-macro": {
+    "title": "File:Canon EF 100mm f2.8L Macro IS USM front angled.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Canon_EF_100mm_f2.8L_Macro_IS_USM_front_angled.jpg",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "artist": "Lucasbosch"
+  },
+  "zoom-h1": {
+    "title": "File:Zoom H1 Handy Recorder.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Zoom_H1_Handy_Recorder.jpg",
+    "license": "CC BY 2.5",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.5",
+    "artist": "Marie-Lan Nguyen"
+  },
+  "blue-yeti": {
+    "title": "File:Yeti-USB-Microphone.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Yeti-USB-Microphone.jpg",
+    "license": "Public domain",
+    "artist": "Evan-Amos"
+  },
+  "sony-mdr-cd580": {
+    "title": "File:Sony-MDR-CD580-Headphones.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Sony-MDR-CD580-Headphones.jpg",
+    "license": "Public domain",
+    "artist": "Evan-Amos"
+  },
+  "sony-ecm-ms907": {
+    "title": "File:Sony-Microphone-ECM-MS907.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Sony-Microphone-ECM-MS907.jpg",
+    "license": "Public domain",
+    "artist": "Evan-Amos"
+  },
+  "canon-speedlite-188a": {
+    "title": "File:Speedlite188a vorn.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Speedlite188a_vorn.jpg",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "artist": "Frank Murmann"
+  },
+  "gitzo-1541t": {
+    "title": "File:Gitzo 1541T Traveler Carbon Fiber Tripod Front Angled Opened.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Gitzo_1541T_Traveler_Carbon_Fiber_Tripod_Front_Angled_Opened.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "artist": "Lucasbosch"
+  },
+  "joby-gorillapod": {
+    "title": "File:Gorillapod-with-camera.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Gorillapod-with-camera.jpg",
+    "license": "Public domain",
+    "artist": "Evan-Amos"
+  },
+  "olympus-ch2": {
+    "title": "File:Olympus CH2 microscope 1.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Olympus_CH2_microscope_1.jpg",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "artist": "Amada44"
+  }
 }

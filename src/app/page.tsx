@@ -12,7 +12,6 @@ import { toggleKitAction } from '@/app/actions';
 import { Spot } from '@/components/spot';
 import { DateRange } from '@/components/date-range';
 import { KitTray } from '@/components/kit-tray';
-import { Tour } from '@/components/tour';
 import { Icon } from '@/components/icons';
 
 const query = z.object({
@@ -95,7 +94,7 @@ export default async function Browse({
               <span className="label-caps">Your next pickup</span>
               <strong style={{ display: 'block' }}>
                 {next.reservations.map((r) => r.item.model.name).join(' + ')} ·{' '}
-                {formatShort(next.startsAt, tz)} at the Cage A counter
+                {formatShort(next.startsAt, tz)} at the lab counter
               </strong>
             </span>
             <span
@@ -122,52 +121,33 @@ export default async function Browse({
             {dateError}
           </p>
         )}
-        <div className="browse-head">
-          <div className="stack" style={{ ['--gap' as string]: '14px' }}>
-            <h1 className="display-xl">
-              {manager ? (
-                'Inventory'
-              ) : custom ? (
-                <>
-                  Gear free
-                  <br />
-                  for your dates
-                </>
-              ) : (
-                <>
-                  Gear free
-                  <br />
-                  this weekend
-                </>
-              )}
-            </h1>
-            <div className="row">
-              <DateRange from={from} to={to} label={rangeLabel} timeZone={tz} />
-              <span className="pill-note">
-                {formatDuration(+window.endsAt - +window.startsAt)} ·{' '}
-                {days <= 14 ? 'within the 14-day limit' : 'longer than the 14-day limit'}
-              </span>
-            </div>
+        <div className="page-head">
+          <div>
+            <h1 className="display-xl">{manager ? 'Inventory' : 'Equipment'}</h1>
+            <p>
+              {cards.length} of {totals.models} models · {totals.units} units ·{' '}
+              {formatDuration(+window.endsAt - +window.startsAt)}
+              {days > 14 ? ' (longer than the 14-day limit)' : ''}
+            </p>
           </div>
-          {manager && (
-            <Link className="button secondary" href="/desk/items/new">
-              Add a unit
-            </Link>
-          )}
-          <p className="muted" style={{ maxWidth: '34ch', textAlign: 'right' }}>
-            {cards.length} of {totals.models} models shown, {totals.units} units in the Media &amp;
-            Imaging Lab.
-          </p>
+          <div className="row" style={{ ['--gap' as string]: '8px' }}>
+            <DateRange from={from} to={to} label={rangeLabel} timeZone={tz} />
+            {manager && (
+              <Link className="button primary" href="/desk/items/new">
+                Add equipment
+              </Link>
+            )}
+          </div>
         </div>
 
         <div className="filters">
-          <nav className="row" aria-label="Category" style={{ ['--gap' as string]: '8px' }}>
+          <nav className="row" aria-label="Category" style={{ ['--gap' as string]: '6px' }}>
             <Link
               className="chip"
               href={href({ category: '' })}
               aria-current={!q.category ? 'page' : undefined}
             >
-              Everything
+              All
             </Link>
             {[...options.categories]
               .sort((a, b) => categoryRank(a.slug) - categoryRank(b.slug))
@@ -179,7 +159,6 @@ export default async function Browse({
                   href={href({ category: c.slug })}
                   aria-current={q.category === c.slug ? 'page' : undefined}
                 >
-                  <span className="swatch" aria-hidden="true" />
                   {c.name}
                 </Link>
               ))}
@@ -190,19 +169,8 @@ export default async function Browse({
             role="switch"
             aria-checked={q.free === '1'}
           >
-            <span
-              aria-hidden="true"
-              className="chip"
-              style={{
-                padding: '2px 8px',
-                background: q.free === '1' ? 'var(--signal)' : 'var(--surface)',
-                color: q.free === '1' ? 'var(--on-signal)' : 'var(--muted)',
-                borderColor: 'transparent',
-              }}
-            >
-              {q.free === '1' ? 'On' : 'Off'}
-            </span>
-            Only show what’s free
+            <span aria-hidden="true" className={`switch ${q.free === '1' ? 'on' : ''}`} />
+            Available only
           </Link>
         </div>
 
@@ -210,8 +178,8 @@ export default async function Browse({
           <div className="empty-state">
             <h2>Nothing here is free for your dates</h2>
             <p>
-              Try other dates, another category, or turn off “Only show what’s free” to see when
-              things free up.
+              Try other dates, another category, or turn off “Available only” to see when things
+              free up.
             </p>
             <Link className="button secondary" href="/">
               Reset filters
@@ -252,6 +220,29 @@ export default async function Browse({
                     <span className="spot-badge">
                       {c.units} {c.units === 1 ? 'unit' : 'units'}
                     </span>
+                  </Spot>
+                  <h3>
+                    <Link
+                      href={`/models/${c.slug}${custom ? `?${new URLSearchParams({ from, to })}` : ''}`}
+                    >
+                      {c.name}
+                    </Link>
+                  </h3>
+                  <div className="card-meta">
+                    <span>{c.spec}</span>
+                  </div>
+                  <div
+                    className="strip"
+                    aria-label={c.days.map((d) => `${d.label} ${d.status}`).join(', ')}
+                  >
+                    {c.days.map((d) => (
+                      <span key={d.label} className={d.status}>
+                        {d.label}
+                      </span>
+                    ))}
+                  </div>
+                  <div className="card-foot">
+                    <span className={`status ${status.cls}`}>{status.text}</span>
                     {!manager && (
                       <form action={toggleKitAction}>
                         <input type="hidden" name="modelId" value={c.id} />
@@ -268,31 +259,10 @@ export default async function Browse({
                                 : `${c.name} is not free for your dates`
                           }
                         >
-                          {inKit ? '✓ In kit' : free ? '+ Add' : 'Not free'}
+                          {inKit ? '✓ Added' : free ? '+ Add' : 'Unavailable'}
                         </button>
                       </form>
                     )}
-                  </Spot>
-                  <h3>
-                    <Link
-                      href={`/models/${c.slug}${custom ? `?${new URLSearchParams({ from, to })}` : ''}`}
-                    >
-                      {c.name}
-                    </Link>
-                  </h3>
-                  <div className="card-meta">
-                    <span className={`status ${status.cls}`}>{status.text}</span>
-                    <span>{c.spec}</span>
-                  </div>
-                  <div
-                    className="strip"
-                    aria-label={c.days.map((d) => `${d.label} ${d.status}`).join(', ')}
-                  >
-                    {c.days.map((d) => (
-                      <span key={d.label} className={d.status}>
-                        {d.label}
-                      </span>
-                    ))}
                   </div>
                 </li>
               );
@@ -314,7 +284,6 @@ export default async function Browse({
           signedIn={!!user}
         />
       )}
-      <Tour viewer={user ? { role: user.role, name: user.name } : null} />
     </>
   );
 }

@@ -5,7 +5,7 @@ import { db } from '../../src/server/db/client';
 import { GET as getHealth } from '../../src/app/api/health/route';
 import { GET as getItems } from '../../src/app/api/v1/items/route';
 import { GET as getItem } from '../../src/app/api/v1/items/[tag]/route';
-import { GET as resetDemo } from '../../src/app/api/cron/reset-demo/route';
+import { POST as resetInventory } from '../../src/app/api/admin/reset/route';
 import { proxy } from '../../src/proxy';
 import { env } from '../../src/lib/env';
 beforeEach(async () => {
@@ -64,18 +64,21 @@ describe('JSON and security boundaries', () => {
     expect(missing.status).toBe(404);
     expect(await missing.json()).toHaveProperty('error.code', 'NOT_FOUND');
   });
-  it('cron refuses unauthenticated callers and is hidden when demo mode is disabled', async () => {
-    expect((await resetDemo(new Request('http://localhost:3000/api/cron/reset-demo'))).status).toBe(
-      401,
-    );
-    const previous = env.DEMO_MODE;
-    env.DEMO_MODE = false;
+  it('admin reset refuses missing or wrong secrets and is hidden when unset', async () => {
+    const url = 'http://localhost:3000/api/admin/reset';
+    const previous = env.RESET_SECRET;
+    env.RESET_SECRET = 'x'.repeat(40);
     try {
-      expect(
-        (await resetDemo(new Request('http://localhost:3000/api/cron/reset-demo'))).status,
-      ).toBe(404);
+      expect((await resetInventory(new Request(url, { method: 'POST' }))).status).toBe(401);
+      const wrong = new Request(url, {
+        method: 'POST',
+        headers: { authorization: 'Bearer ' + 'y'.repeat(40) },
+      });
+      expect((await resetInventory(wrong)).status).toBe(401);
+      env.RESET_SECRET = undefined;
+      expect((await resetInventory(new Request(url, { method: 'POST' }))).status).toBe(404);
     } finally {
-      env.DEMO_MODE = previous;
+      env.RESET_SECRET = previous;
     }
     expect(await db.item.count()).toBe(1);
   });

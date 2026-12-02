@@ -121,7 +121,7 @@ describe('reservation services', () => {
       email: 'private@fixture.invalid',
       password: 'Fictional-pass-123',
     });
-    const actor: UserActor = second.user;
+    const actor: UserActor = second;
     const publicView = await reservations.listForItem(actor, f.itemId);
     expect(publicView[0]).toMatchObject({ id: null, name: 'Another borrower' });
     const timeline = await custody.timelineForItem(actor, f.itemId);

@@ -20,7 +20,7 @@ Optional query parameters: `search` (maximum 120 characters), `category` (catego
 
 Example: `/api/v1/items?category=cameras&startsAt=2026-12-02T05%3A00%3A00Z&endsAt=2026-12-02T09%3A00%3A00Z`
 
-Response shape (representative fictional item):
+Response shape (representative item):
 
 ```json
 {
@@ -47,8 +47,8 @@ Response shape (representative fictional item):
 
 Tags use `LS-` and four digits. Returns `{ "item": { ... } }` with assetTag, name, brand, model, description, category (slug), location (name), photoUrl, photoCredit, state, status, currentCondition and bookings. Each booking contains only startsAt and endsAt. An unknown tag returns HTTP 404 / NOT_FOUND; an invalid tag format returns HTTP 400 / INVALID_INPUT. Retired records retain a detail endpoint so printed labels and history links remain meaningful.
 
-## GET or POST /api/cron/reset-demo
+## POST /api/admin/reset
 
-Requires DEMO_MODE=true and `Authorization: Bearer <CRON_SECRET>`. Disabled mode returns 404; a missing or incorrect secret returns 401. Both methods use the same authorization and transactional reset service. GET exists because Vercel Cron invokes GET. Successful reset returns `{ "seeded": true, "items": 24, "people": 8 }`.
+Requires `RESET_SECRET` to be set and `Authorization: Bearer <RESET_SECRET>`. Unset returns 404; a missing or incorrect secret returns 401. A successful reset returns `{ "seeded": true, "items": 35, "models": 13 }`.
 
-The daily reset replaces all fictional demo accounts, sessions and activity. It preserves schema/migrations/constraints and rolls back completely on failure. This endpoint is not a public mutation API; all ordinary mutations use authenticated Server Actions.
+It deletes every account, booking, loan and history entry and reloads the equipment, in one transaction that rolls back completely on failure. It is for tests and fresh starts, not a public API; ordinary changes use authenticated Server Actions.

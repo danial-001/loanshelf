@@ -1,6 +1,6 @@
 # ADR 009: Design direction: a camera store after hours
 
-Date: 2026-12-02 · Status: Accepted
+Date: 2026-12-02 · Status: Superseded by the v3 clean light design ([docs/03-design.md](../03-design.md))
 
 ## Context
 

@@ -1,18 +1,11 @@
 import { z } from 'zod';
 import { db } from '@/server/db/client';
-import { env } from '@/lib/env';
 import { assertCan, type Actor, type UserActor } from '@/server/auth/policy';
-import { hashPassword } from '@/server/auth/password';
 import { DomainError } from '@/domain/errors';
-import { DAY } from '@/domain/booking';
-import { labDayBounds } from '@/lib/time';
 import { itemServices } from './items';
-import { reservationServices } from './reservations';
-import { loanServices } from './loans';
-import { bookingServices } from './bookings';
 import sources from '../../../public/catalogue/sources.json';
 
-const HOUR = 3_600_000;
+/** The lab's equipment: 13 real models (each photo shows that model), 35 units. */
 const categories = [
   ['Cameras', 'cameras'],
   ['Lenses', 'lenses'],
@@ -23,7 +16,7 @@ const categories = [
 ] as const;
 type CategorySlug = (typeof categories)[number][1];
 
-/** 13 real models (photos are of that model), 35 fictional units. */
+/** 13 real models (photos are of that model), 35 units. */
 const definitions: {
   key: string;
   category: CategorySlug;
@@ -242,203 +235,73 @@ const definitions: {
   },
 ];
 
-const people = [
-  ['Omar Shaikh', 'omar.manager@demo.loanshelf', 'MANAGER'],
-  ['Nadia Qureshi', 'nadia.manager@demo.loanshelf', 'MANAGER'],
-  ['Ayesha Raza', 'ayesha.borrower@demo.loanshelf', 'BORROWER'],
-  ['Bilal Ahmed', 'bilal.borrower@demo.loanshelf', 'BORROWER'],
-  ['Hira Siddiqui', 'hira.borrower@demo.loanshelf', 'BORROWER'],
-  ['Maya Chen', 'maya.borrower@demo.loanshelf', 'BORROWER'],
-  ['Daniel Okafor', 'daniel.borrower@demo.loanshelf', 'BORROWER'],
-  ['Zara Hussain', 'zara.borrower@demo.loanshelf', 'BORROWER'],
-  ['Sana Mirza', 'sana.borrower@demo.loanshelf', 'BORROWER'],
-] as const;
+/** Owns the imported equipment records. It cannot sign in and is never the lab's first manager. */
+export const INVENTORY_ACCOUNT = { email: 'inventory@loanshelf.system', name: 'Lab inventory' };
 
-export async function seedDemo(actor: Actor, input: unknown = {}) {
+/**
+ * Load the equipment catalogue. Without {reset} it only runs on an empty database.
+ * With {reset: true} it wipes everything (people, bookings, history) and reloads the
+ * equipment, in one transaction: used by tests and by the protected admin reset endpoint.
+ */
+export async function seedInventory(actor: Actor, input: unknown = {}) {
   assertCan(actor, 'seed');
   const { reset } = z.object({ reset: z.boolean().default(false) }).parse(input);
-  if (!env.DEMO_MODE) throw new DomainError('FORBIDDEN', 'Demo seeding/reset is disabled.');
-  const passwordHash = await hashPassword(env.DEMO_PASSWORD);
   return db.$transaction(
     async (tx) => {
       await tx.$queryRaw`SELECT pg_advisory_xact_lock(7320301)::text`;
-      if (
-        !reset &&
-        (await tx.user.count({ where: { email: 'omar.manager@demo.loanshelf', isDemo: true } }))
-      )
-        return { seeded: false };
-      if (!reset && ((await tx.user.count()) || (await tx.item.count())))
+      if (!reset && (await tx.item.count())) return { seeded: false };
+      if (!reset && (await tx.user.count({ where: { isSystem: false } })))
         throw new DomainError(
           'INVALID_STATE',
-          'Seed requires an empty database. Use the explicit demo reset for disposable demo data.',
+          'The database already has accounts. Use the admin reset to start again.',
         );
       if (reset)
-        await tx.$executeRaw`TRUNCATE "CustodyEvent", "ConditionReport", "Loan", "Reservation", "Booking", "Item", "Model", "Category", "Location", "Session", "LoginAttempt", "User" CASCADE`;
+        await tx.$executeRaw`TRUNCATE "CustodyEvent", "ConditionReport", "Loan", "Reservation", "Booking", "Item", "Model", "Category", "Location", "LoginAttempt", "User" CASCADE`;
       const now = new Date();
-      let clock = new Date(+now - 29 * DAY);
-      const context = { tx, now: () => clock };
-      const itemApi = itemServices(context),
-        reservationApi = reservationServices(context),
-        loanApi = loanServices(context),
-        bookingApi = bookingServices(context);
-
-      const users: UserActor[] = [];
-      for (const [name, email, role] of people) {
-        const user = await tx.user.create({
-          data: { name, email, role, passwordHash, isDemo: true, createdAt: clock },
-        });
-        users.push({ id: user.id, role: user.role });
-      }
-      const manager = users[0];
-      const [ayesha, bilal, hira, maya, daniel, zara, sana] = users.slice(2);
-
+      const system = await tx.user.create({
+        data: {
+          ...INVENTORY_ACCOUNT,
+          // Not an argon2 hash, so no password can ever match it.
+          passwordHash: '!',
+          role: 'MANAGER',
+          isSystem: true,
+          createdAt: now,
+        },
+      });
+      const owner: UserActor = { id: system.id, role: 'MANAGER' };
+      const itemApi = itemServices({ tx, now: () => now });
       const locations = [];
       for (const name of ['Cage A · shelf 1', 'Cage A · shelf 2', 'Imaging room · cabinet B'])
         locations.push(await tx.location.create({ data: { name } }));
       const categoryIds = new Map<CategorySlug, string>();
       for (const [name, slug] of categories)
         categoryIds.set(slug, (await tx.category.create({ data: { name, slug } })).id);
-
-      // Units are created through the item service, which creates each model once.
-      const unitsByModel = new Map<string, { id: string; assetTag: string }[]>();
       let sequence = 0;
       for (const d of definitions) {
         const photo = sources.find((p) => p.key === d.key)!;
-        const list: { id: string; assetTag: string }[] = [];
         for (let u = 0; u < d.units; u++) {
           sequence++;
-          const unit = await itemApi.create(manager, {
+          const unit = await itemApi.create(owner, {
             assetTag: `LS-${String(sequence).padStart(4, '0')}`,
             name: d.name,
             brand: d.brand,
             model: d.model,
             description: d.description,
-            serialNumber: `DEMO-${String(sequence).padStart(4, '0')}`,
+            serialNumber: null,
             categoryId: categoryIds.get(d.category)!,
             locationId: locations[d.category === 'microscopy' ? 2 : sequence % 2].id,
             photoUrl: `/catalogue/${photo.file}`,
             photoCredit: `${photo.author} · ${photo.licence} · ${photo.source} · Background trimmed and converted to WebP.`,
           });
-          list.push({ id: unit.id, assetTag: unit.assetTag });
           if (u === 0)
             await tx.model.update({
               where: { id: unit.modelId },
               data: { slug: d.key, specs: d.specs, inTheBag: d.inTheBag },
             });
         }
-        unitsByModel.set(d.key, list);
       }
-      const modelId = async (key: string) =>
-        (await tx.model.findUniqueOrThrow({ where: { slug: key } })).id;
-      const modelIds = async (keys: string[]) => {
-        const ids: string[] = [];
-        for (const key of keys) ids.push(await modelId(key));
-        return ids;
-      };
-
-      /** Book a kit, hand every unit over, and (optionally) return each one later. */
-      async function kit(
-        borrower: UserActor,
-        keys: string[],
-        startDaysAgo: number,
-        hours: number,
-        returnAs?: { grade: 'GOOD' | 'FAIR' | 'DAMAGED'; notes: string }[],
-      ) {
-        clock = new Date(+now - startDaysAgo * DAY - 2 * HOUR);
-        const startsAt = new Date(+clock + HOUR);
-        const booking = await bookingApi.createKit(borrower, {
-          modelIds: await modelIds(keys),
-          startsAt,
-          endsAt: new Date(+startsAt + hours * HOUR),
-        });
-        clock = startsAt;
-        const loanIds: string[] = [];
-        for (const r of booking.reservations)
-          loanIds.push(
-            (
-              await loanApi.checkOut(manager, {
-                reservationId: r.id,
-                dueAt: r.endsAt,
-                condition: { grade: 'GOOD', notes: 'Checked together at the counter.' },
-              })
-            ).id,
-          );
-        if (returnAs) {
-          clock = new Date(+startsAt + (hours - 1) * HOUR);
-          for (const [i, id] of loanIds.entries())
-            await loanApi.return(manager, { loanId: id, ...(returnAs[i] ?? returnAs[0]) });
-        }
-        return booking;
-      }
-      const good = [{ grade: 'GOOD' as const, notes: 'All accessories back, clean.' }];
-
-      // Four weeks of completed kits (the history and "Often booked with" data).
-      await kit(bilal, ['canon-eos-5d-mk2', 'gitzo-1541t'], 27, 30, good);
-      await kit(hira, ['olympus-ch2'], 25, 6, good);
-      await kit(maya, ['zoom-h1', 'sony-mdr-cd580'], 24, 28, good);
-      await kit(ayesha, ['canon-eos-5d-mk2'], 21, 52, [
-        { grade: 'FAIR', notes: 'Sensor needs a clean.' },
-      ]);
-      await kit(daniel, ['blue-yeti', 'sony-mdr-cd580'], 19, 30, good);
-      await kit(zara, ['canon-eos-7d', 'canon-ef-100-macro', 'gitzo-1541t'], 17, 50, good);
-      await kit(sana, ['nikon-d200', 'joby-gorillapod'], 15, 28, good);
-      await kit(bilal, ['canon-eos-5d-mk2', 'canon-ef-100-macro', 'gitzo-1541t'], 13, 50, good);
-      await kit(hira, ['olympus-ch2'], 11, 6, good);
-      await kit(maya, ['zoom-h1', 'sony-ecm-ms907'], 9, 28, good);
-      await kit(daniel, ['sony-a700', 'joby-gorillapod'], 7, 30, good);
-      await kit(zara, ['canon-eos-5d-mk2', 'gitzo-1541t'], 5, 30, good);
-
-      // Both Speedlites came back damaged: they are being repaired.
-      await kit(sana, ['canon-speedlite-188a'], 4, 6, [
-        { grade: 'DAMAGED', notes: 'Hot-shoe foot cracked.' },
-      ]);
-      await kit(bilal, ['canon-speedlite-188a'], 3, 6, [
-        { grade: 'DAMAGED', notes: 'Flash tube does not fire.' },
-      ]);
-
-      // Out now: the 7D with Bilal (due in two days), headphones with Sana (due later today),
-      // and a Zoom H1 with Maya that was due last night (late).
-      await kit(bilal, ['canon-eos-7d'], 1, 24 * 3);
-      const today = labDayBounds(now, env.LAB_TIMEZONE);
-      clock = new Date(+now - 3 * HOUR);
-      const headphones = await reservationApi.create(sana, {
-        itemId: unitsByModel.get('sony-mdr-cd580')![4].id,
-        startsAt: new Date(+clock + 60_000),
-        endsAt: new Date(Math.max(+today.endsAt - HOUR, +now + 2 * HOUR)),
-      });
-      clock = new Date(+clock + 2 * 60_000);
-      await loanApi.checkOut(manager, {
-        reservationId: headphones.id,
-        dueAt: headphones.endsAt,
-        condition: { grade: 'GOOD', notes: 'Checked together at the counter.' },
-      });
-      await kit(maya, ['zoom-h1'], 2, 30);
-
-      // Bookings still to collect: today's pickups and Ayesha's macro lens tomorrow.
-      clock = new Date(+now - DAY);
-      const pickupsToday: [UserActor, string[], number][] = [
-        [hira, ['olympus-ch2'], 14],
-        [daniel, ['blue-yeti'], 16],
-        [zara, ['nikon-d200', 'joby-gorillapod'], 17],
-      ];
-      for (const [who, keys, hour] of pickupsToday) {
-        const startsAt = new Date(Math.max(+today.startsAt + hour * HOUR, +now + HOUR));
-        await bookingApi.createKit(who, {
-          modelIds: await modelIds(keys),
-          startsAt,
-          endsAt: new Date(+startsAt + 26 * HOUR),
-        });
-      }
-      const tomorrow = new Date(+today.endsAt + 14 * HOUR);
-      await bookingApi.createKit(ayesha, {
-        modelIds: [await modelId('canon-ef-100-macro')],
-        startsAt: tomorrow,
-        endsAt: new Date(+tomorrow + 28 * HOUR),
-      });
-      clock = now;
-      const units = [...unitsByModel.values()].reduce((n, l) => n + l.length, 0);
-      return { seeded: true, items: units, models: definitions.length, people: users.length };
+      return { seeded: true, items: sequence, models: definitions.length };
     },
-    { timeout: 180000, maxWait: 15000 },
+    { timeout: 120000, maxWait: 15000 },
   );
 }

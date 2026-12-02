@@ -14,7 +14,6 @@ import { toggleKitAction } from '@/app/actions';
 import { Spot, KeyTag, GradeBadge } from '@/components/spot';
 import { BookForm } from '@/components/kit-tray';
 import { DateRange } from '@/components/date-range';
-import { Tour } from '@/components/tour';
 import { Icon } from '@/components/icons';
 
 const eventText: Record<string, (subject: string | null) => string> = {
@@ -263,7 +262,7 @@ export default async function ModelPage({
                   )}
                   <li>
                     <Icon name="info" />
-                    Collect from the Cage A counter. Bring your student card.
+                    Collect from the lab counter. Bring your student card.
                   </li>
                 </ul>
                 <div className="row">
@@ -434,7 +433,6 @@ export default async function ModelPage({
           )}
         </section>
       </main>
-      <Tour viewer={user ? { role: user.role, name: user.name } : null} />
     </>
   );
 }

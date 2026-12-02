@@ -29,7 +29,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ cod
       `DTSTART:${stamp(b.startsAt)}`,
       `DTEND:${stamp(b.endsAt)}`,
       `SUMMARY:${escape(`LoanShelf ${b.code}: ${items.join(', ')}`)}`,
-      `DESCRIPTION:${escape(`Collect from the Cage A counter with your student card. Pass ${b.code}.`)}`,
+      `DESCRIPTION:${escape(`Collect from the lab counter with your student card. Pass ${b.code}.`)}`,
       'END:VEVENT',
       'END:VCALENDAR',
       '',

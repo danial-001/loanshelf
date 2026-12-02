@@ -80,3 +80,12 @@
 - Dev fix: the cached Prisma client survived `prisma generate` in a running dev server and kept the old schema; the cache is now keyed on the generated client class.
 - Tests: 52 unit (Vitest), 53 integration on real Postgres (10 new for kits), Playwright e2e added (journeys, two-browser race, desk, access, keyboard-only, axe, API).
 - Manual check in the browser pane: the full tour (book 2 items as Ayesha → switch to Omar → hand over both early → check LS-0002 in as Damaged → history shows every step) at 1440 px dark, desk in light, desk at 390 px (no horizontal overflow).
+
+## 2026-12-02 · v3: real accounts, JWT sign-in, clean light design
+
+Danial rejected the shipped version: the dark "camera store" look was too heavy, and the fictional people (one-click sign-in as seeded borrowers and managers, a daily demo reset) did not belong in a real lab tool. Changes:
+
+- **Auth ([ADR 010](adr/010-jwt-auth-and-real-accounts.md)).** Email and password sign-up and sign-in with an HS256 JWT (`jose`) in an HttpOnly, SameSite=Lax cookie for 7 days. The `Session` table is dropped. The first account becomes the lab manager under an advisory lock; managers change roles on the new People page (`/desk/people`), and the last manager cannot step down. Signed-in users are redirected away from the sign-in and sign-up pages. A Radix menu bug that unmounted the sign-out form before it submitted is fixed.
+- **No demo content.** The seed loads equipment only (13 models, 35 units) owned by a non-login system account. Demo buttons, the guided tour, the daily cron and every fictional name and lab name are gone. `POST /api/admin/reset` (bearer `RESET_SECRET`) replaces the cron for tests.
+- **Design v3 ([docs/03-design.md](03-design.md)).** Light by default, white surfaces, one blue accent, Geist and Geist Mono, quieter page heads, an "Available only" switch, card footers with status and an Add button, and a timeline for item history.
+- **Tests.** New unit tests for JWT signing and rejection (expired, tampered, foreign key, `alg: none`); integration tests for the first-manager rule under concurrency, the system account, role changes and the equipment-only seed; the e2e suite now signs up a manager and borrowers instead of using demo buttons.

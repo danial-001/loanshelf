@@ -1,19 +1,33 @@
+import { redirect } from 'next/navigation';
+import { getCurrentUser } from '@/server/auth/current-user';
 import Link from 'next/link';
-import { AuthLayout } from '@/components/auth-layout';
 import { ActionForm, Field, SubmitButton } from '@/components/forms';
 import { signupAction } from '@/app/actions';
-import { env } from '@/lib/env';
-export default function Signup() {
+import { users } from '@/server/services/users';
+
+export const metadata = { title: 'Create an account' };
+export const dynamic = 'force-dynamic';
+
+export default async function Signup() {
+  const signedIn = await getCurrentUser();
+  if (signedIn) redirect(signedIn.role === 'MANAGER' ? '/desk' : '/');
+  const firstAccount = !(await users.hasManager(null));
   return (
-    <main id="main-content">
-      <AuthLayout>
-        <h1 className="display-l">Create an account</h1>
-        <p className="muted">Borrower accounts can book gear from the Media &amp; Imaging Lab.</p>
+    <main id="main-content" className="auth-page">
+      <div className="auth-card">
+        <div>
+          <h1>Create your account</h1>
+          <p className="sub">
+            {firstAccount
+              ? 'You’re the first person here, so this account will manage the lab: hand gear over, check it back in, and add equipment.'
+              : 'Borrowers book equipment by date and collect it at the lab counter.'}
+          </p>
+        </div>
         <ActionForm action={signupAction}>
-          <Field name="name" label="Your name" required maxLength={100} autoComplete="name" />
+          <Field name="name" label="Full name" required maxLength={100} autoComplete="name" />
           <Field
             name="email"
-            label="Email address"
+            label="Email"
             type="email"
             required
             maxLength={254}
@@ -26,23 +40,17 @@ export default function Signup() {
             required
             maxLength={128}
             autoComplete="new-password"
-            hint="At least 10 characters. Choose a password you don’t use elsewhere."
+            hint="At least 10 characters."
           />
-          <SubmitButton pendingText="Creating your account…">Create borrower account</SubmitButton>
+          <SubmitButton pendingText="Creating your account…">Create account</SubmitButton>
         </ActionForm>
         <p className="muted">
-          Already a member?{' '}
+          Already have an account?{' '}
           <Link href="/login" className="text-link">
             Sign in
           </Link>
         </p>
-        {env.DEMO_MODE && (
-          <p className="muted" style={{ fontSize: 12, marginTop: 24 }}>
-            This is a fictional demo. Accounts and lending data reset daily. Use a fictional name
-            and email to explore.
-          </p>
-        )}
-      </AuthLayout>
+      </div>
     </main>
   );
 }

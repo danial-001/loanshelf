@@ -20,6 +20,7 @@ const policies = {
   'desk.read': manager,
   'custody.read': signedIn,
   'users.list': manager,
+  'users.manage': manager,
   auth: () => true,
   seed: (a: Actor) => a === SYSTEM_ACTOR,
 } satisfies Record<string, (actor: Actor, resource?: Resource) => boolean>;

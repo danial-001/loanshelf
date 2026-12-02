@@ -2,10 +2,11 @@
 
 Book lab equipment by the date, collect it with a QR pickup pass, and see every handover in a history nobody can rewrite. Two people can never book the same camera for the same time: **the database guarantees it, not the UI.**
 
-**Live demo:** https://loanshelf.vercel.app (sign in with one click as Ayesha or Omar) · **Part of:** the 50 Projects Challenge (#03, build 2 of 50)
-All people, bookings and history in the demo are **fictional**. Product photos are real, licensed images of each model (see [credits](public/catalogue/CREDITS.md)).
+**Live:** https://loanshelf.vercel.app · **Part of:** the 50 Projects Challenge (#03, build 2 of 50)
 
-![Browse: gear free this weekend](docs/qa/screens/browse-dark.png)
+Create an account to start. The **first account becomes the lab manager**; everyone after that joins as a borrower, and managers can promote others on the People page. The lab starts with real equipment only (13 models, 35 units) and no people or bookings. Product photos are real, licensed images of each model (see [credits](public/catalogue/CREDITS.md)).
+
+![Browse equipment for your dates](docs/qa/screens/browse-light.png)
 
 ## What it does
 
@@ -15,11 +16,11 @@ All people, bookings and history in the demo are **fictional**. Product photos a
 - **QR pickup pass.** Each booking has a pass (`BK-7Q4MX`) with a QR code and a calendar file. Scanning it at the desk opens the handover.
 - **The desk.** Stats (out now, pickups today, late, being repaired), today's agenda grouped by kit with late returns first, and a handover per unit: condition, what is in the bag, due time. Check-ins with a Damaged grade send the unit for repair.
 - **History you can trust.** Every booking, handover, return and repair is written to an append-only ledger. Borrowers see their own name and "another borrower" for everyone else.
-- **Demo tour.** Book as Ayesha, switch to Omar at the counter in one click, hand over, take back, and read the history.
+- **Accounts.** Email and password sign-up and sign-in. A signed JWT in an HttpOnly cookie, 7 days. The first account runs the lab; managers manage roles on the People page.
 
-| Item page                              | Desk                                   |
-| -------------------------------------- | -------------------------------------- |
-| ![Item](docs/qa/screens/item-dark.png) | ![Desk](docs/qa/screens/desk-dark.png) |
+| Item page                               | Desk                                    |
+| --------------------------------------- | --------------------------------------- |
+| ![Item](docs/qa/screens/item-light.png) | ![Desk](docs/qa/screens/desk-light.png) |
 
 ## The decision: Postgres refuses overlapping bookings
 
@@ -47,14 +48,14 @@ Kits build on it ([ADR 008](docs/adr/008-models-units-and-kit-bookings.md)): one
 
 ## Tech stack
 
-| Layer | Choice                                                                                                                                     |
-| ----- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| App   | Next.js 16 (App Router, Server Components, Server Actions, Route Handlers), React 19, TypeScript                                           |
-| Data  | PostgreSQL 17, Prisma 7 with the `pg` driver adapter, hand-written SQL for the constraints and trigger                                     |
-| Auth  | Own database sessions: argon2id passwords, hashed session tokens, login throttling ([ADR 003](docs/adr/003-database-sessions.md))          |
-| UI    | Tailwind CSS 4 + a small CSS design system, Radix UI (Dialog, Popover, RadioGroup, Toast, DropdownMenu), Red Hat Display/Text              |
-| QR    | `qrcode` for labels and passes; `BarcodeDetector` or ZXing for the in-app scanner ([ADR 005](docs/adr/005-qr-links-and-in-app-scanner.md)) |
-| Tests | Vitest (unit + integration on Postgres), Playwright (Chromium, WebKit, Firefox in CI), axe-core                                            |
+| Layer | Choice                                                                                                                                                                                    |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| App   | Next.js 16 (App Router, Server Components, Server Actions, Route Handlers), React 19, TypeScript                                                                                          |
+| Data  | PostgreSQL 17, Prisma 7 with the `pg` driver adapter, hand-written SQL for the constraints and trigger                                                                                    |
+| Auth  | Email + password (argon2id), HS256 JWT via `jose` in an HttpOnly, SameSite=Lax cookie, login throttling, first account is manager ([ADR 010](docs/adr/010-jwt-auth-and-real-accounts.md)) |
+| UI    | Tailwind CSS 4 + a small CSS design system, Radix UI (Dialog, Popover, RadioGroup, Toast, DropdownMenu), Geist and Geist Mono                                                             |
+| QR    | `qrcode` for labels and passes; `BarcodeDetector` or ZXing for the in-app scanner ([ADR 005](docs/adr/005-qr-links-and-in-app-scanner.md))                                                |
+| Tests | Vitest (unit + integration on Postgres), Playwright (Chromium, WebKit, Firefox in CI), axe-core                                                                                           |
 
 ## Architecture
 
@@ -74,12 +75,12 @@ Only the services write to the database, and every service function checks a pol
 Needs Node 24, Docker and npm. On Windows, set `$env:NODE_OPTIONS='--use-system-ca'` if your network inspects TLS.
 
 ```powershell
-Copy-Item .env.example .env   # then set CRON_SECRET (32+ chars) and DEMO_PASSWORD
+Copy-Item .env.example .env   # then set JWT_SECRET and RESET_SECRET (32+ chars each)
 npm install
 npm run db:up                 # Postgres 17 on localhost:5433
 npm run db:migrate
-npm run db:seed               # 13 models, 35 units, 4 weeks of fictional history
-npm run dev                   # http://localhost:3000, then "Book gear as Ayesha"
+npm run db:seed               # equipment only: 13 models, 35 units
+npm run dev                   # http://localhost:3000, sign up: the first account manages the lab
 ```
 
 | Command            | What it runs                                                                               |
@@ -87,13 +88,13 @@ npm run dev                   # http://localhost:3000, then "Book gear as Ayesha
 | `npm test`         | Unit tests (no database)                                                                   |
 | `npm run test:int` | Integration tests on a disposable `*_test` database                                        |
 | `npm run test:e2e` | Playwright against a production build on port 3100 (`BASE_URL=<url>` to test a deployment) |
-| `npm run db:reset` | Restore the local demo data (keeps the schema and constraints)                             |
+| `npm run db:reset` | Wipe accounts and bookings and reload the equipment (keeps the schema and constraints)     |
 
 Every environment variable is described in [.env.example](.env.example). Times are stored in UTC and shown in `LAB_TIMEZONE` (default `Asia/Karachi`).
 
 ## Limits
 
-- **Hosting:** Vercel (Hobby, functions in Singapore) + Neon Postgres (free tier, Singapore) + Vercel Blob for uploaded photos. Neon pauses when idle, so the first request after a pause is slower. The demo data resets every day at 01:00 UTC.
+- **Hosting:** Vercel (Hobby, functions in Singapore) + Neon Postgres (free tier, Singapore) + Vercel Blob for uploaded photos. Neon pauses when idle, so the first request after a pause is slower. Nothing resets automatically; `POST /api/admin/reset` with the `RESET_SECRET` bearer token wipes accounts and bookings.
 - One lab per deployment (no multi-tenancy), no approval step, no email or SMS reminders, no fines, no SSO, 2FA or password reset by email.
 - Borrowers book models, not specific units. Managers see and act on units.
 - The camera scanner needs HTTPS and camera permission; typing a tag or pass code always works. It has not yet been tested on a physical phone.

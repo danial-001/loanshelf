@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Red_Hat_Display, Red_Hat_Text } from 'next/font/google';
+import { Geist, Geist_Mono } from 'next/font/google';
 import { headers } from 'next/headers';
 import './globals.css';
 import { env } from '@/lib/env';
@@ -12,22 +12,12 @@ import { NavLinks } from '@/components/nav-links';
 import { AccountMenu } from '@/components/account-menu';
 import { Icon } from '@/components/icons';
 
-const display = Red_Hat_Display({
-  subsets: ['latin'],
-  weight: ['500', '700', '900'],
-  variable: '--font-display',
-  display: 'swap',
-});
-const text = Red_Hat_Text({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
-  variable: '--font-text',
-  display: 'swap',
-});
+const text = Geist({ subsets: ['latin'], variable: '--font-text', display: 'swap' });
+const mono = Geist_Mono({ subsets: ['latin'], variable: '--font-mono', display: 'swap' });
 export const metadata: Metadata = {
   title: { default: 'LoanShelf', template: '%s · LoanShelf' },
   description:
-    'Book lab equipment by the date, collect it with a QR pass, and see every handover in a history nobody can rewrite.',
+    'Equipment booking for labs: reserve by date, pick up with a QR code, and keep a full history of every handover.',
 };
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
@@ -35,7 +25,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const nonce = (await headers()).get('x-nonce') ?? undefined;
   const active = user?.role === 'BORROWER' ? await bookings.activeCount(user) : 0;
   return (
-    <html lang="en" className={`${display.variable} ${text.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${text.variable} ${mono.variable}`} suppressHydrationWarning>
       <head>
         <script
           nonce={nonce}
@@ -65,8 +55,8 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
                 <Icon name={user?.role === 'MANAGER' ? 'scan' : 'search'} />
                 <label htmlFor="site-search" className="sr-only">
                   {user?.role === 'MANAGER'
-                    ? 'Scan or type a tag or pass code'
-                    : 'Search gear or tags'}
+                    ? 'Scan or type an asset tag or pickup code'
+                    : 'Search equipment'}
                 </label>
                 <input
                   id="site-search"
@@ -74,23 +64,23 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
                   type="search"
                   autoComplete="off"
                   placeholder={
-                    user?.role === 'MANAGER'
-                      ? 'Scan or type a tag or pass code'
-                      : 'Search gear or tags'
+                    user?.role === 'MANAGER' ? 'Asset tag or pickup code' : 'Search equipment'
                   }
                 />
-                <span className="kbd" aria-hidden="true">
-                  /
-                </span>
               </form>
               <div className="header-actions">
                 <ThemeToggle />
                 {user ? (
                   <AccountMenu name={user.name} role={user.role} />
                 ) : (
-                  <Link className="button secondary small" href="/login">
-                    Sign in
-                  </Link>
+                  <>
+                    <Link className="button quiet small" href="/login">
+                      Sign in
+                    </Link>
+                    <Link className="button primary small" href="/signup">
+                      Sign up
+                    </Link>
+                  </>
                 )}
               </div>
             </div>
@@ -98,13 +88,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
           {children}
           <footer className="site-footer">
             <div className="wrap">
-              <p>Media &amp; Imaging Lab · Times are {env.LAB_TIMEZONE.replace('_', ' ')} time.</p>
-              {env.DEMO_MODE && (
-                <p>
-                  <span className="demo-dot" aria-hidden="true" />
-                  Demo with fictional people and bookings. It resets every day.
-                </p>
-              )}
+              <p>LoanShelf · Times are {env.LAB_TIMEZONE.replace('_', ' ')} time.</p>
               <p>
                 <a href="/catalogue/CREDITS.md">Photo credits</a>
               </p>

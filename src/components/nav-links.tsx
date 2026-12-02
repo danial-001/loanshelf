@@ -10,6 +10,7 @@ export function NavLinks({ manager, bookings }: { manager: boolean; bookings: nu
           { href: '/desk', label: 'Today', match: (p) => p === '/desk' },
           { href: '/', label: 'Inventory', match: (p) => p === '/' || p.startsWith('/models') },
           { href: '/desk/labels', label: 'QR labels', match: (p) => p.startsWith('/desk/labels') },
+          { href: '/desk/people', label: 'People', match: (p) => p.startsWith('/desk/people') },
         ]
       : [
           { href: '/', label: 'Browse', match: (p) => p === '/' || p.startsWith('/models') },

@@ -4,24 +4,18 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { requireUser, requireManager } from '@/server/auth/current-user';
-import { SESSION_COOKIE, cookieOptions } from '@/server/auth/cookies';
+import { AUTH_COOKIE, cookieOptions } from '@/server/auth/cookies';
+import { signToken } from '@/server/auth/jwt';
 import { users } from '@/server/services/users';
 import { items } from '@/server/services/items';
-import { reservations } from '@/server/services/reservations';
 import { loans } from '@/server/services/loans';
+import { bookings } from '@/server/services/bookings';
 import { DomainError } from '@/domain/errors';
 import { env } from '@/lib/env';
 import { formatLab, formatShort, labLocalToUtc, localInput } from '@/lib/time';
 import type { FormState, KitFormState } from '@/lib/form-state';
-import { bookings } from '@/server/services/bookings';
-import {
-  KIT_COOKIE,
-  TOUR_COOKIE,
-  cookieBase,
-  parseKit,
-  parseTour,
-  type TourState,
-} from '@/lib/kit';
+import { KIT_COOKIE, cookieBase, parseKit } from '@/lib/kit';
+
 const text = (form: FormData, key: string) =>
   z
     .string()
@@ -72,7 +66,7 @@ function failed(error: unknown, form: FormData): FormState {
     const next = error.suggestedWindow;
     return {
       ...base,
-      message: `${error.message}${next ? ` Next free window: ${formatLab(next.startsAt, env.LAB_TIMEZONE)} – ${formatLab(next.endsAt, env.LAB_TIMEZONE)} (${env.LAB_TIMEZONE}).` : ''}`,
+      message: `${error.message}${next ? ` Next free window: ${formatLab(next.startsAt, env.LAB_TIMEZONE)} – ${formatLab(next.endsAt, env.LAB_TIMEZONE)}.` : ''}`,
     };
   }
   return { ...base, message: 'We couldn’t save that change. Please try again.' };
@@ -81,10 +75,7 @@ function localDate(form: FormData, key: string) {
   try {
     return labLocalToUtc(text(form, key), env.LAB_TIMEZONE);
   } catch {
-    throw new DomainError(
-      'INVALID_INPUT',
-      `Choose a valid ${key === 'startsAt' ? 'pickup' : 'return'} time in ${env.LAB_TIMEZONE}.`,
-    );
+    throw new DomainError('INVALID_INPUT', 'Choose a valid pickup and return time.');
   }
 }
 function refresh(tag?: string) {
@@ -110,85 +101,73 @@ function safeNext(value: string) {
     ? value
     : '/';
 }
+/** Sign the person in: a signed JWT in an HttpOnly cookie (see src/server/auth/jwt.ts). */
+async function startSession(user: { id: string; role: 'BORROWER' | 'MANAGER' }) {
+  (await cookies()).set(
+    AUTH_COOKIE,
+    await signToken({ sub: user.id, role: user.role }),
+    cookieOptions,
+  );
+}
+
+// ---------------- accounts ----------------
 export async function loginAction(_previous: FormState, form: FormData): Promise<FormState> {
   try {
-    const session = await users.login(null, {
+    const user = await users.login(null, {
       email: text(form, 'email'),
       password: text(form, 'password'),
     });
-    (await cookies()).set(SESSION_COOKIE, session.token, {
-      ...cookieOptions,
-      expires: session.expiresAt,
-    });
+    await startSession(user);
     revalidatePath('/', 'layout');
-    return { ok: true, redirectTo: safeNext(text(form, 'next')), message: 'Signed in.' };
+    const next = safeNext(text(form, 'next'));
+    return {
+      ok: true,
+      redirectTo: next === '/' && user.role === 'MANAGER' ? '/desk' : next,
+      message: `Welcome back, ${user.name.split(' ')[0]}.`,
+    };
   } catch (error) {
     return failed(error, form);
   }
 }
 export async function signupAction(_previous: FormState, form: FormData): Promise<FormState> {
   try {
-    const session = await users.signup(null, {
+    const user = await users.signup(null, {
       name: text(form, 'name'),
       email: text(form, 'email'),
       password: text(form, 'password'),
     });
-    (await cookies()).set(SESSION_COOKIE, session.token, {
-      ...cookieOptions,
-      expires: session.expiresAt,
-    });
+    await startSession(user);
     revalidatePath('/', 'layout');
-    return { ok: true, redirectTo: '/', message: 'Account created. Welcome to the lab.' };
-  } catch (error) {
-    return failed(error, form);
-  }
-}
-export async function demoAction(_previous: FormState, form: FormData): Promise<FormState> {
-  try {
-    const session = await users.demo(null, text(form, 'role'));
-    (await cookies()).set(SESSION_COOKIE, session.token, {
-      ...cookieOptions,
-      expires: session.expiresAt,
-    });
-    revalidatePath('/', 'layout');
-    return {
-      ok: true,
-      redirectTo: session.user.role === 'MANAGER' ? '/desk' : '/',
-      message: 'You’re exploring fictional demo data.',
-    };
+    return user.role === 'MANAGER'
+      ? {
+          ok: true,
+          redirectTo: '/desk',
+          message: 'Account created. As the first person here, you manage the lab.',
+        }
+      : { ok: true, redirectTo: '/', message: 'Account created. Pick your dates and book gear.' };
   } catch (error) {
     return failed(error, form);
   }
 }
 export async function logoutAction() {
-  await users.logout(null, (await cookies()).get(SESSION_COOKIE)?.value);
-  (await cookies()).delete(SESSION_COOKIE);
+  (await cookies()).delete(AUTH_COOKIE);
   revalidatePath('/', 'layout');
   redirect('/login');
 }
-export async function reserveAction(_previous: FormState, form: FormData): Promise<FormState> {
-  const actor = await requireUser(`/items/${text(form, 'tag')}`);
+export async function setRoleAction(_previous: FormState, form: FormData): Promise<FormState> {
+  const actor = await requireManager();
   return save(
     form,
     () =>
-      reservations.create(actor, {
-        itemId: text(form, 'itemId'),
-        startsAt: localDate(form, 'startsAt'),
-        endsAt: localDate(form, 'endsAt'),
+      users.setRole(actor, {
+        userId: text(form, 'userId'),
+        role: text(form, 'role'),
       }),
-    'Reservation confirmed. You’ll find it in My loans.',
-    text(form, 'tag'),
+    text(form, 'role') === 'MANAGER' ? 'Promoted to lab manager.' : 'Changed to borrower.',
   );
 }
-export async function cancelAction(_previous: FormState, form: FormData): Promise<FormState> {
-  const actor = await requireUser('/me');
-  return save(
-    form,
-    () => reservations.cancel(actor, text(form, 'reservationId')),
-    'Reservation cancelled.',
-    text(form, 'tag'),
-  );
-}
+
+// ---------------- items (managers) ----------------
 export async function checkoutAction(_previous: FormState, form: FormData): Promise<FormState> {
   const actor = await requireManager();
   return save(
@@ -201,22 +180,7 @@ export async function checkoutAction(_previous: FormState, form: FormData): Prom
         dueAt: localDate(form, 'dueAt'),
         condition: { grade: text(form, 'grade'), notes: text(form, 'notes') },
       }),
-    'Checked out. Condition recorded.',
-    text(form, 'tag'),
-  );
-}
-export async function returnAction(_previous: FormState, form: FormData): Promise<FormState> {
-  const actor = await requireManager();
-  return save(
-    form,
-    () =>
-      loans.return(actor, {
-        loanId: text(form, 'loanId'),
-        grade: text(form, 'grade'),
-        notes: text(form, 'notes'),
-        photoFile: photo(form),
-      }),
-    'Returned. Condition recorded.',
+    'Handed over. Condition recorded.',
     text(form, 'tag'),
   );
 }
@@ -229,7 +193,7 @@ export async function maintenanceAction(_previous: FormState, form: FormData): P
         itemId: text(form, 'itemId'),
         maintenance: z.enum(['true', 'false']).parse(text(form, 'maintenance')) === 'true',
       }),
-    'Item state updated.',
+    'Item status updated.',
     text(form, 'tag'),
   );
 }
@@ -261,21 +225,7 @@ export async function itemAction(_previous: FormState, form: FormData): Promise<
   }
 }
 
-// ---------------- kit, bookings and demo tour (v2) ----------------
-async function setTour(next: Partial<TourState>) {
-  const jar = await cookies();
-  const current = parseTour(jar.get(TOUR_COOKIE)?.value);
-  jar.set(TOUR_COOKIE, JSON.stringify({ ...current, ...next }), {
-    ...cookieBase,
-    maxAge: 86400 * 7,
-  });
-}
-/** Move the demo tour forward (never backwards). No-op outside demo mode. */
-async function advanceTour(step: TourState['step'], extra: Partial<TourState> = {}) {
-  if (!env.DEMO_MODE) return;
-  const current = parseTour((await cookies()).get(TOUR_COOKIE)?.value);
-  if (current.step < step) await setTour({ ...extra, step });
-}
+// ---------------- kit and bookings ----------------
 export async function toggleKitAction(form: FormData) {
   const id = z.uuid().parse(form.get('modelId'));
   const jar = await cookies();
@@ -295,9 +245,13 @@ export async function bookKitAction(
   const back = new URLSearchParams({ from: text(form, 'from'), to: text(form, 'to') });
   const actor = await requireUser(`/?${back}`);
   if (actor.role !== 'BORROWER')
-    return { ok: false, revision: Date.now(), message: 'Bookings are made by borrowers.' };
+    return {
+      ok: false,
+      revision: Date.now(),
+      message: 'Bookings are made from a borrower account.',
+    };
   const jar = await cookies();
-  // "Book" on an item page books just that model; the tray books the whole kit.
+  // "Book" on an item page books just that model; the cart books everything in it.
   const single = text(form, 'modelId');
   const modelIds = single ? [z.uuid().parse(single)] : parseKit(jar.get(KIT_COOKIE)?.value);
   try {
@@ -315,11 +269,10 @@ export async function bookKitAction(
         { ...cookieBase, maxAge: 86400 * 7 },
       );
     else jar.delete(KIT_COOKIE);
-    await advanceTour(2, { code: kit.code });
     refresh();
     return {
       ok: true,
-      message: `Booked. Your pass is ${kit.code}.`,
+      message: `Booked. Your pickup code is ${kit.code}.`,
       redirectTo: `/bookings/${kit.code}?new=1`,
     };
   } catch (error) {
@@ -353,39 +306,25 @@ export async function cancelBookingAction(
   return save(
     form,
     () => bookings.cancel(actor, text(form, 'code')),
-    'Booking cancelled. The gear is back on the shelf.',
+    'Booking cancelled. The items are available again.',
   );
 }
-export async function tourAction(form: FormData) {
-  const intent = z.enum(['hide', 'show', 'restart']).parse(form.get('intent'));
-  if (intent === 'restart') await setTour({ step: 1, off: false, code: undefined, tag: undefined });
-  else await setTour({ off: intent === 'hide' });
-  revalidatePath('/', 'layout');
+
+// ---------------- desk ----------------
+/** Keep the desk on the booking being worked on (its code travels in the form). */
+function deskBack(form: FormData) {
+  const code = text(form, 'code');
+  return /^BK-[A-Z0-9]{5}$/.test(code) ? `/desk?code=${code}` : undefined;
 }
-/** Demo only: sign in as the other seeded person, used by the tour's switch link. */
-export async function switchRoleAction(form: FormData) {
-  if (!env.DEMO_MODE) redirect('/');
-  const role = z.enum(['BORROWER', 'MANAGER']).parse(form.get('role'));
-  const next = text(form, 'next');
-  const session = await users.demo(null, role);
-  (await cookies()).set(SESSION_COOKIE, session.token, {
-    ...cookieOptions,
-    expires: session.expiresAt,
-  });
-  revalidatePath('/', 'layout');
-  redirect(safeNext(next || (role === 'MANAGER' ? '/desk' : '/')));
-}
-/** Hand over every remaining unit of a booking (one condition grade each). */
+/** Hand over one unit of a booking with its condition grade. */
 export async function handoverAction(_previous: FormState, form: FormData): Promise<FormState> {
   const actor = await requireManager();
-  const reservationId = text(form, 'reservationId');
   try {
     await loans.checkOut(actor, {
-      reservationId,
+      reservationId: text(form, 'reservationId'),
       dueAt: new Date(text(form, 'dueAt')),
       condition: { grade: text(form, 'grade'), notes: text(form, 'notes') },
     });
-    await advanceTour(3, { tag: text(form, 'tag') || undefined });
     refresh(text(form, 'tag'));
     return {
       ok: true,
@@ -397,11 +336,6 @@ export async function handoverAction(_previous: FormState, form: FormData): Prom
     return failed(error, form);
   }
 }
-/** Keep the desk on the booking being worked on (its code travels in the form). */
-function deskBack(form: FormData) {
-  const code = text(form, 'code');
-  return /^BK-[A-Z0-9]{5}$/.test(code) ? `/desk?code=${code}` : undefined;
-}
 /** Check a unit back in; a Damaged grade sends it for repair. */
 export async function checkInAction(_previous: FormState, form: FormData): Promise<FormState> {
   const actor = await requireManager();
@@ -412,7 +346,6 @@ export async function checkInAction(_previous: FormState, form: FormData): Promi
       notes: text(form, 'notes'),
       photoFile: photo(form),
     });
-    await advanceTour(4, { tag: text(form, 'tag') || undefined });
     refresh(text(form, 'tag'));
     return {
       ok: true,

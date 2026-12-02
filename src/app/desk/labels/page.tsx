@@ -57,7 +57,7 @@ export default async function Labels() {
             <div className="stack" style={{ ['--gap' as string]: '4px', minWidth: 0 }}>
               <span className="tag">{item.assetTag}</span>
               <strong className="ellipsis">{item.name}</strong>
-              <small style={{ color: '#555' }}>LoanShelf · Media &amp; Imaging Lab</small>
+              <small style={{ color: '#555' }}>LoanShelf</small>
             </div>
           </article>
         ))}

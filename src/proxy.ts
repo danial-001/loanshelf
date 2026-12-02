@@ -1,6 +1,4 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { users } from '@/server/services/users';
-import { SESSION_COOKIE, cookieOptions } from '@/server/auth/cookies';
 export async function proxy(request: NextRequest) {
   const requestId = crypto.randomUUID();
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
@@ -31,21 +29,6 @@ export async function proxy(request: NextRequest) {
     'Permissions-Policy',
     `camera=${request.nextUrl.pathname === '/desk' ? '(self)' : '()'}, microphone=(), geolocation=()`,
   );
-  // Refresh the browser expiry alongside the DB expiry; pages/services still authorize independently.
-  const token = request.cookies.get(SESSION_COOKIE)?.value;
-  if (token) {
-    try {
-      const session = await users.validateSession(null, token);
-      if (!session) response.cookies.delete(SESSION_COOKIE);
-      else if (session.refreshed)
-        response.cookies.set(SESSION_COOKIE, token, {
-          ...cookieOptions,
-          expires: session.expiresAt,
-        });
-    } catch {
-      /* Page/action error boundaries report database failure; public health must still respond. */
-    }
-  }
   return response;
 }
 export const config = {

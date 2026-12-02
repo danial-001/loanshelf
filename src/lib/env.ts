@@ -6,10 +6,11 @@ export const serverEnvSchema = z
     DATABASE_URL: z.url().refine((v) => /^postgres(ql)?:/.test(v)),
     DIRECT_URL: z.url().refine((v) => /^postgres(ql)?:/.test(v)),
     TEST_DATABASE_URL: z.url().optional(),
-    SESSION_SECRET: optionalSecret,
+    // Signs the sign-in JWT (HS256). At least 32 random characters; rotating it signs everyone out.
+    JWT_SECRET: z.string().min(32),
     BLOB_READ_WRITE_TOKEN: optionalSecret,
-    CRON_SECRET: z.string().min(32),
-    DEMO_MODE: z.enum(['true', 'false']).transform((v) => v === 'true'),
+    // Optional. Enables POST /api/admin/reset (restore equipment-only data) for whoever holds it.
+    RESET_SECRET: z.preprocess((v) => (v === '' ? undefined : v), z.string().min(32).optional()),
     LAB_TIMEZONE: z.string().refine((v) => {
       try {
         new Intl.DateTimeFormat('en', { timeZone: v });
@@ -19,7 +20,6 @@ export const serverEnvSchema = z
       }
     }, 'Use an IANA time zone'),
     APP_URL: z.url(),
-    DEMO_PASSWORD: z.string().min(10),
     APP_VERSION: z.string().default('development'),
     NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   })

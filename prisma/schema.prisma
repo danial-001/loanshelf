@@ -62,9 +62,8 @@ model User {
   name          String            @db.VarChar(100)
   passwordHash  String            @db.VarChar(255)
   role          Role              @default(BORROWER)
-  isDemo        Boolean           @default(false)
+  isSystem      Boolean           @default(false)
   createdAt     DateTime          @default(now()) @db.Timestamptz(3)
-  sessions      Session[]
   reservations  Reservation[]
   borrowedLoans Loan[]            @relation("Borrower")
   checkouts     Loan[]            @relation("CheckoutManager")
@@ -73,18 +72,6 @@ model User {
   events        CustodyEvent[]    @relation("EventActor")
   subjectEvents CustodyEvent[]    @relation("EventSubject")
   bookings      Booking[]
-}
-
-model Session {
-  id         String   @id @default(uuid()) @db.Uuid
-  tokenHash  String   @unique @db.Char(64)
-  userId     String   @db.Uuid
-  expiresAt  DateTime @db.Timestamptz(3)
-  lastSeenAt DateTime @default(now()) @db.Timestamptz(3)
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId])
-  @@index([expiresAt])
 }
 
 model LoginAttempt {

@@ -1,14 +1,22 @@
 import { expect, test } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { farWindow, resetDemo, signInAs } from './helpers';
+import {
+  MANAGER,
+  createManager,
+  farWindow,
+  resetInventory,
+  signIn,
+  signUpBorrower,
+} from './helpers';
 
-test.beforeEach(async ({ request }) => {
-  await resetDemo(request);
+test.beforeEach(async ({ request, browser }) => {
+  await resetInventory(request);
+  await createManager(browser);
 });
 
 test('a borrower books a two-item kit and gets a pickup pass', async ({ page }) => {
-  await signInAs(page, 'Ayesha');
-  await expect(page.getByRole('heading', { name: /Gear free/ })).toBeVisible();
+  await signUpBorrower(page);
+  await expect(page.getByRole('heading', { name: 'Equipment' })).toBeVisible();
   await page.getByRole('button', { name: 'Add Canon EOS 5D Mark II + 50mm to your kit' }).click();
   await page.getByRole('button', { name: 'Add Gitzo 1541T tripod to your kit' }).click();
   const tray = page.getByRole('region', { name: 'Your kit' });
@@ -31,14 +39,8 @@ test('two people race for the last unit: one pass, one conflict with choices', a
     b = await browser.newContext();
   const pa = await a.newPage(),
     pb = await b.newPage();
-  await signInAs(pa, 'Ayesha');
-  // A second borrower signs up.
-  await pb.goto('/signup');
-  await pb.getByLabel('Name').fill('Race Tester');
-  await pb.getByLabel('Email').fill(`racer-${Date.now()}@example.test`);
-  await pb.getByLabel('Password').fill('correct horse battery');
-  await pb.getByRole('button', { name: /Create/ }).click();
-  await pb.waitForURL((u) => !u.pathname.startsWith('/signup'));
+  await signUpBorrower(pa, 'First Racer');
+  await signUpBorrower(pb, 'Second Racer');
   for (const p of [pa, pb]) {
     await p.goto(`/?${new URLSearchParams({ from, to })}`);
     // The Blue Yeti has exactly one unit.
@@ -69,10 +71,31 @@ test('two people race for the last unit: one pass, one conflict with choices', a
   await b.close();
 });
 
-test('the lab manager hands over a kit, then checks an item in as damaged', async ({ page }) => {
-  await signInAs(page, 'Omar');
+test('the lab manager hands over a kit, then checks an item in as damaged', async ({
+  page,
+  browser,
+}) => {
+  const { from, to } = farWindow(30);
+  const context = await browser.newContext();
+  const borrower = await context.newPage();
+  await signUpBorrower(borrower, 'Kit Borrower');
+  await borrower.goto(`/?${new URLSearchParams({ from, to })}`);
+  await borrower.getByRole('button', { name: 'Add Zoom H1 recorder to your kit' }).click();
+  await borrower
+    .getByRole('region', { name: 'Your kit' })
+    .getByRole('button', { name: 'Book it' })
+    .click();
+  await borrower.waitForURL(/\/bookings\/BK-/);
+  const code = new URL(borrower.url()).pathname.split('/').pop()!;
+  await context.close();
+
+  await signIn(page, MANAGER.email);
   await expect(page.getByRole('list', { name: 'The lab right now' })).toContainText(
     'Pickups today',
+  );
+  await page.goto(`/p/${code}`);
+  await expect(page).toHaveURL(
+    (url) => url.pathname === '/desk' && url.searchParams.get('code') === code,
   );
   const card = page.locator('.unit-card').first();
   const tag = (await card.locator('.keytag').first().innerText()).trim();
@@ -95,7 +118,7 @@ test('the lab manager hands over a kit, then checks an item in as damaged', asyn
 });
 
 test('a borrower cannot open the desk, and a QR label opens the item', async ({ page }) => {
-  await signInAs(page, 'Ayesha');
+  await signUpBorrower(page);
   await page.goto('/desk');
   await expect(page).toHaveURL(/notice=manager-only/);
   await expect(page.getByText('The desk is for lab managers.').first()).toBeVisible();
@@ -105,7 +128,7 @@ test('a borrower cannot open the desk, and a QR label opens the item', async ({ 
 
 test('booking works with the keyboard alone', async ({ page }) => {
   const { from, to } = farWindow(25);
-  await signInAs(page, 'Ayesha');
+  await signUpBorrower(page);
   await page.goto(`/?${new URLSearchParams({ from, to })}`);
   const focusOn = async (name: RegExp, max = 120) => {
     for (let i = 0; i < max; i++) {
@@ -138,12 +161,15 @@ test('main screens have no serious accessibility violations', async ({ page }) =
     expect(serious.map((v) => `${path}: ${v.id} (${v.nodes.length})`)).toEqual([]);
   };
   await check('/login');
-  await signInAs(page, 'Ayesha');
+  await check('/signup');
+  await signUpBorrower(page);
   await check('/');
   await check('/models/zoom-h1');
   await check('/me');
-  await signInAs(page, 'Omar');
+  await page.context().clearCookies();
+  await signIn(page, MANAGER.email);
   await check('/desk');
+  await check('/desk/people');
 });
 
 test('public API and health respond with the documented shapes', async ({ request }) => {

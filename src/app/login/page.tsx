@@ -1,9 +1,9 @@
+import { redirect } from 'next/navigation';
+import { getCurrentUser } from '@/server/auth/current-user';
 import Link from 'next/link';
 import { z } from 'zod';
-import { env } from '@/lib/env';
 import { ActionForm, Field, SubmitButton } from '@/components/forms';
-import { AuthLayout } from '@/components/auth-layout';
-import { demoAction, loginAction } from '@/app/actions';
+import { loginAction } from '@/app/actions';
 
 export const metadata = { title: 'Sign in' };
 
@@ -12,38 +12,16 @@ export default async function Login({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  const signedIn = await getCurrentUser();
+  if (signedIn) redirect(signedIn.role === 'MANAGER' ? '/desk' : '/');
   const input = z.object({ next: z.string().max(500).catch('/') }).parse(await searchParams);
   return (
-    <main id="main-content">
-      <AuthLayout>
-        <h1 className="display-l">Sign in</h1>
-        {env.DEMO_MODE && (
-          <section
-            className="panel signal stack"
-            aria-labelledby="demo-h"
-            style={{ ['--gap' as string]: '10px' }}
-          >
-            <h2 id="demo-h" className="title-s">
-              Try the demo in one click
-            </h2>
-            <p className="muted" style={{ fontSize: 14 }}>
-              Everyone here is fictional and the data resets every day. A short tour guides you
-              through booking, handing over and returning gear.
-            </p>
-            <div className="row">
-              <ActionForm action={demoAction}>
-                <input type="hidden" name="role" value="BORROWER" />
-                <SubmitButton pendingText="Opening…">Book gear as Ayesha</SubmitButton>
-              </ActionForm>
-              <ActionForm action={demoAction}>
-                <input type="hidden" name="role" value="MANAGER" />
-                <SubmitButton variant="secondary" pendingText="Opening…">
-                  Run the desk as Omar
-                </SubmitButton>
-              </ActionForm>
-            </div>
-          </section>
-        )}
+    <main id="main-content" className="auth-page">
+      <div className="auth-card">
+        <div>
+          <h1>Sign in to LoanShelf</h1>
+          <p className="sub">Book equipment and track your pickups.</p>
+        </div>
         <ActionForm action={loginAction}>
           <input type="hidden" name="next" value={input.next} />
           <Field
@@ -62,17 +40,15 @@ export default async function Login({
             autoComplete="current-password"
             maxLength={128}
           />
-          <SubmitButton variant="secondary" pendingText="Signing in…">
-            Sign in with email
-          </SubmitButton>
+          <SubmitButton pendingText="Signing in…">Sign in</SubmitButton>
         </ActionForm>
         <p className="muted">
-          New here?{' '}
+          No account yet?{' '}
           <Link className="text-link" href="/signup">
-            Create a borrower account
+            Create one
           </Link>
         </p>
-      </AuthLayout>
+      </div>
     </main>
   );
 }

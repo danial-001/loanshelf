@@ -34,9 +34,9 @@ npm run build
 - Validate all external input with zod. Parse env vars in `src/lib/env.ts` and fail fast.
 - Store times as UTC `timestamptz` and display them in `LAB_TIMEZONE`. Intervals are half-open `[start, end)`.
 - Integration tests use a real Postgres. Do not mock Prisma to test invariants.
-- Never log passwords, session tokens or emails.
+- Never log passwords, sign-in tokens (JWTs) or emails.
 - UI: follow `docs/03-design.md` (tokens, fonts, states). Both themes, keyboard path, reduced motion.
-- Label demo data and the daily reset in the UI and the README.
+- No fictional people or demo accounts. Seed equipment only; the first sign-up becomes the lab manager.
 - Record significant technical choices as ADRs in `docs/adr/`. Keep `docs/build-log.md` current.
 - On this PC: set `NODE_OPTIONS=--use-system-ca` for Node and npm network calls; run local e2e with 2 workers; Playwright Firefox crashes locally, so run it in CI only.
 - Commits: conventional prefixes (`feat:`, `fix:`, `test:`, `docs:`, `chore:`, `refactor:`), one logical change each, main always builds.

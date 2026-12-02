@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 export const sql = new Pool({ connectionString: process.env.TEST_DATABASE_URL, max: 15 });
 export async function fixture() {
   await sql.query(
-    'TRUNCATE "User", "Category", "Location", "Model", "Item", "Booking", "Reservation", "Loan", "ConditionReport", "CustodyEvent", "Session", "LoginAttempt" CASCADE',
+    'TRUNCATE "User", "Category", "Location", "Model", "Item", "Booking", "Reservation", "Loan", "ConditionReport", "CustodyEvent", "LoginAttempt" CASCADE',
   );
   const managerId = randomUUID(),
     borrowerId = randomUUID(),
