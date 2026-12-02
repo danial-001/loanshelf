@@ -2,7 +2,7 @@
 
 Book lab equipment by the date, collect it with a QR pickup pass, and see every handover in a history nobody can rewrite. Two people can never book the same camera for the same time: **the database guarantees it, not the UI.**
 
-**Part of:** the 50 Projects Challenge (#03, build 2 of 50) · **Status:** built and tested locally; not deployed yet.
+**Live demo:** https://loanshelf.vercel.app (sign in with one click as Ayesha or Omar) · **Part of:** the 50 Projects Challenge (#03, build 2 of 50)
 All people, bookings and history in the demo are **fictional**. Product photos are real, licensed images of each model (see [credits](public/catalogue/CREDITS.md)).
 
 ![Browse: gear free this weekend](docs/qa/screens/browse-dark.png)
@@ -93,7 +93,7 @@ Every environment variable is described in [.env.example](.env.example). Times a
 
 ## Limits
 
-- **Not deployed yet.** The plan is Vercel (Hobby) + Neon Postgres (free tier) + Vercel Blob for uploaded photos. Neon pauses when idle, so the first request after a pause is slower.
+- **Hosting:** Vercel (Hobby, functions in Singapore) + Neon Postgres (free tier, Singapore) + Vercel Blob for uploaded photos. Neon pauses when idle, so the first request after a pause is slower. The demo data resets every day at 01:00 UTC.
 - One lab per deployment (no multi-tenancy), no approval step, no email or SMS reminders, no fines, no SSO, 2FA or password reset by email.
 - Borrowers book models, not specific units. Managers see and act on units.
 - The camera scanner needs HTTPS and camera permission; typing a tag or pass code always works. It has not yet been tested on a physical phone.

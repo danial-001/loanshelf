@@ -85,6 +85,9 @@ test('the lab manager hands over a kit, then checks an item in as damaged', asyn
   await back.getByLabel('Notes (optional)').fill('Dropped at the shoot.');
   await back.getByRole('button', { name: `Check in ${tag}` }).click();
   await expect(page.getByText(`${tag} checked in and sent for repair.`).first()).toBeVisible();
+  // The desk re-renders this booking after the action; once the unit's check-in card is gone,
+  // that client navigation has finished and it is safe to leave the page.
+  await expect(back).toHaveCount(0);
   await page.goto(`/items/${tag}`);
   const history = page.getByRole('list').filter({ hasText: 'Sent for repair' });
   await expect(history).toContainText('Dropped at the shoot.');

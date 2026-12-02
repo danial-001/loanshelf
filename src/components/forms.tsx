@@ -22,7 +22,10 @@ export function ActionForm({
     const result = await action(previous, data);
     // Announce before a revalidated desk form can unmount after checkout/return.
     if (result.message) notify(result.message);
-    if (result.redirectTo) router.push(result.redirectTo);
+    // Skip a redundant navigation when the action points back at the page already shown
+    // (the server action has already revalidated it).
+    if (result.redirectTo && result.redirectTo !== location.pathname + location.search)
+      router.push(result.redirectTo);
     return result;
   }, initialFormState);
   return (
