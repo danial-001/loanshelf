@@ -2,7 +2,7 @@
 
 | File                        | What it is                                                                                                                                                                                            |
 | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `linkedin-post.md`          | The caption draft. Not posted.                                                                                                                                                                        |
+| `linkedin-post.md`          | The caption, posted 2026-12-02.                                                                                                                                                                       |
 | `loanshelf-demo-light.mp4`  | About 101 s, 1920×1080, 60 fps, H.264, silent. Captioned tour in the light theme.                                                                                                                     |
 | `loanshelf-demo-dark.mp4`   | The same tour in the dark theme, about 104 s.                                                                                                                                                         |
 | `loanshelf-video-cover.png` | 1920×1080 thumbnail made with CoverLab (project 01): the Glow headline template, labelled 02/50 (the second project posted). `@2x` is the 3200×1800 export. Other candidates are in `cover-options/`. |

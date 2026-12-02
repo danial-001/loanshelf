@@ -1,6 +1,6 @@
 # LinkedIn post: LoanShelf (02/50, the second project posted; repo folder 03)
 
-**Status:** draft, not posted. Waiting for Danial's approval.
+**Posted:** 2026-12-02, https://www.linkedin.com/feed/update/urn:li:activity:7533895474312036352/
 **Attach:** `loanshelf-demo-light.mp4` with `loanshelf-video-cover.png` (CoverLab Glow headline, 02/50) as the video thumbnail. Audience: Anyone.
 
 ---
