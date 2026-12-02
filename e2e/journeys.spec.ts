@@ -95,7 +95,7 @@ test('a borrower cannot open the desk, and a QR label opens the item', async ({ 
   await signInAs(page, 'Ayesha');
   await page.goto('/desk');
   await expect(page).toHaveURL(/notice=manager-only/);
-  await expect(page.getByText('The desk is for lab managers.')).toBeVisible();
+  await expect(page.getByText('The desk is for lab managers.').first()).toBeVisible();
   await page.goto('/s/LS-0001');
   await expect(page).toHaveURL(/\/models\/canon-eos-5d-mk2\?unit=LS-0001/);
 });
