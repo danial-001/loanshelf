@@ -1,11 +1,11 @@
 # LoanShelf launch pack (v3)
 
-| File                        | What it is                                                                                                                                   |
-| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `linkedin-post.md`          | The caption draft. Not posted.                                                                                                               |
-| `loanshelf-demo-light.mp4`  | About 101 s, 1920×1080, 60 fps, H.264, silent. Captioned tour in the light theme.                                                            |
-| `loanshelf-demo-dark.mp4`   | The same tour in the dark theme, about 104 s.                                                                                                |
-| `loanshelf-video-cover.png` | 1920×1080 thumbnail made with CoverLab (project 01): the Project card template with a real browse screenshot. `@2x` is the 3200×1800 export. |
+| File                        | What it is                                                                                                                                                                                            |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `linkedin-post.md`          | The caption draft. Not posted.                                                                                                                                                                        |
+| `loanshelf-demo-light.mp4`  | About 101 s, 1920×1080, 60 fps, H.264, silent. Captioned tour in the light theme.                                                                                                                     |
+| `loanshelf-demo-dark.mp4`   | The same tour in the dark theme, about 104 s.                                                                                                                                                         |
+| `loanshelf-video-cover.png` | 1920×1080 thumbnail made with CoverLab (project 01): the Glow headline template, labelled 02/50 (the second project posted). `@2x` is the 3200×1800 export. Other candidates are in `cover-options/`. |
 
 The guide page with screenshots for each role: https://claude.ai/artifact/HdADCbqWXP3WhcYqmJiCrE (source in `docs/guide`).
 
@@ -37,7 +37,7 @@ The people are sample accounts created through the real UI on a local production
 npm run build && npm run start -- -p 3800
 BASE_URL=http://localhost:3800 node scripts/demo-video.mjs light
 BASE_URL=http://localhost:3800 node scripts/demo-video.mjs dark
-node scripts/video-cover.mjs <cropped browse screenshot>
+node scripts/video-cover.mjs
 ```
 
 Never point these scripts at the live site: they reset the database first.

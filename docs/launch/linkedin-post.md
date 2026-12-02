@@ -1,11 +1,11 @@
-# LinkedIn post: LoanShelf (03/50)
+# LinkedIn post: LoanShelf (02/50, the second project posted; repo folder 03)
 
 **Status:** draft, not posted. Waiting for Danial's approval.
-**Attach:** `loanshelf-demo-light.mp4` (or the dark version) with `loanshelf-video-cover.png` as the video thumbnail. Audience: Anyone.
+**Attach:** `loanshelf-demo-light.mp4` with `loanshelf-video-cover.png` (CoverLab Glow headline, 02/50) as the video thumbnail. Audience: Anyone.
 
 ---
 
-🚀 Project 03/50: LoanShelf
+🚀 Project 02/50: LoanShelf
 
 Every university lab has the same problem: two students book the same camera for the same weekend, and whoever shows up second leaves empty-handed. LoanShelf is a booking system where that can't happen.
 
