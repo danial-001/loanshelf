@@ -415,17 +415,36 @@ export default async function ModelPage({
                 const notes = h.notes ?? condition?.notes;
                 return (
                   <li key={h.id}>
-                    <Spot cat={cat} src={h.photoUrl ?? model.photoUrl} alt="" className="wide" />
+                    <span
+                      aria-hidden="true"
+                      className={`dot ${
+                        h.type === 'CHECKED_OUT'
+                          ? 'go'
+                          : h.type === 'RETURNED'
+                            ? condition?.grade === 'DAMAGED'
+                              ? 'bad'
+                              : 'back'
+                            : h.type === 'MAINTENANCE_STARTED'
+                              ? 'bad'
+                              : ''
+                      }`}
+                    />
+                    <span className="stack" style={{ ['--gap' as string]: '4px' }}>
+                      <strong>
+                        {(eventText[h.type] ?? (() => h.type))(
+                          h.subject === user.name ? 'You' : h.subject,
+                        )}
+                      </strong>
+                      {(notes || handover) && (
+                        <span className="row" style={{ ['--gap' as string]: '8px' }}>
+                          {handover && <GradeBadge grade={condition?.grade ?? null} />}
+                          {notes && <span className="notes">“{notes}”</span>}
+                        </span>
+                      )}
+                    </span>
                     <time dateTime={h.occurredAt.toISOString()}>
                       {formatShort(h.occurredAt, tz)}
                     </time>
-                    <strong>
-                      {(eventText[h.type] ?? (() => h.type))(
-                        h.subject === user.name ? 'You' : h.subject,
-                      )}
-                    </strong>
-                    {notes && <span className="notes">“{notes}”</span>}
-                    {handover && <GradeBadge grade={condition?.grade ?? null} />}
                   </li>
                 );
               })}

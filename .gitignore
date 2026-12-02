@@ -9,3 +9,6 @@ src/generated/
 *.tsbuildinfo
 coverage/
 .cache/
+
+# Raw 2x screenshots (regenerate with scripts/guide-shots.mjs)
+docs/guide/shots/

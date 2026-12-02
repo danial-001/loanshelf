@@ -143,6 +143,8 @@ function BookingPanel({ booking, tz, now }: { booking: BookingDetail; tz: string
   );
 }
 
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
 export default async function Desk({
   searchParams,
 }: {
@@ -229,8 +231,8 @@ export default async function Desk({
                 }).format(today.now)}
               </h2>
               <span className="muted" style={{ fontSize: 14 }}>
-                {today.agenda.filter((r) => r.kind === 'Pickup').length} pickups ·{' '}
-                {today.agenda.filter((r) => r.kind === 'Return').length} returns ·{' '}
+                {plural(today.agenda.filter((r) => r.kind === 'Pickup').length, 'pickup')} ·{' '}
+                {plural(today.agenda.filter((r) => r.kind === 'Return').length, 'return')} ·{' '}
                 <span style={{ color: s.late ? 'var(--late)' : undefined, fontWeight: 700 }}>
                   {s.late} late
                 </span>

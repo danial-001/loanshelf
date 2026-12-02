@@ -2,7 +2,7 @@
 
 Book lab equipment by the date, collect it with a QR pickup pass, and see every handover in a history nobody can rewrite. Two people can never book the same camera for the same time: **the database guarantees it, not the UI.**
 
-**Live:** https://loanshelf.vercel.app · **Part of:** the 50 Projects Challenge (#03, build 2 of 50)
+**Live:** https://loanshelf-danialwajahat.vercel.app · **Guide:** https://claude.ai/artifact/HdADCbqWXP3WhcYqmJiCrE · **Part of:** the 50 Projects Challenge (#03, build 2 of 50)
 
 Create an account to start. The **first account becomes the lab manager**; everyone after that joins as a borrower, and managers can promote others on the People page. The lab starts with real equipment only (13 models, 35 units) and no people or bookings. Product photos are real, licensed images of each model (see [credits](public/catalogue/CREDITS.md)).
 
